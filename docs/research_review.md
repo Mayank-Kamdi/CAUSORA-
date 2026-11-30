@@ -7,102 +7,84 @@ Before implementing Causora, we surveyed existing open-source Root Cause Analysi
 **Positioning Statement:**  
 Causora must **not** claim to be the first evidence-grounded RCA system, the first LLM RCA benchmark, or the first work on LLM abstention. Its contribution is scoped accurately as a **lightweight, deterministic-first, reproducible local implementation and evaluation harness for controlled evidence perturbations, citation/consistency verification, and abstention in AI-assisted RCA**.
 
-All repository licenses and dataset reuse terms must be inspected directly before incorporating any external code or data. Causora implements its own synthetic dataset and architecture from scratch rather than copying upstream repositories.
+All repository code licenses and dataset reuse terms must be inspected separately before incorporating any external code or data. Causora implements its own synthetic dataset and architecture from scratch rather than copying upstream repositories.
 
 ---
 
 ## 2. Prior Work Comparison
 
 ### 2.1 OpenRCA
-- **Paper / Project:** *OpenRCA: Can Large Language Models Locate the Root Cause of Software Failures?* (`microsoft/OpenRCA`)
-- **Publication Year:** 2025 (ICLR 2025)
-- **Research Objective:** Benchmark LLMs and LLM agents on diagnosing real-world style software failures from large-scale, heterogeneous cloud telemetry.
-- **Methodology:** Provides a standardized benchmark and **RCA-agent**, an execution-based baseline that writes/runs Python data-retrieval scripts over telemetry CSVs rather than stuffing raw logs directly into an LLM context window. Later extensions (e.g., OpenRCA 2.0) add step-wise causal propagation evaluation (such as PAVE).
-- **Dataset:** ~335 failure cases in the initial release across three enterprise systems (**Telecom**, **Bank**, **Market**) accompanied by **>68 GB** of multi-modal telemetry (`metric`, `trace`, `log` CSVs plus `query.csv` and `record.csv` ground truth).
-- **Evaluation Metrics:** Exact root-cause identification accuracy (component/reason matching against `record.csv`); newer extensions include step-wise causal graph metrics such as Edge F1.
+- **Name & Year:** *OpenRCA: Can Large Language Models Locate the Root Cause of Software Failures?* (`microsoft/OpenRCA`), **2025** (ICLR 2025).
+- **Objective:** Benchmark LLMs and LLM agents on diagnosing real-world style software failures from large-scale, heterogeneous cloud telemetry.
+- **Methodology:** Evaluates LLMs and **RCA-agent**, an execution-based baseline that writes/runs Python data-retrieval scripts over telemetry CSVs rather than stuffing raw telemetry into the prompt context window. OpenRCA 2.0 extensions add step-wise causal propagation evaluation (e.g., PAVE).
+- **Dataset & Format:** ~335 failure cases in the initial release across three enterprise systems (**Telecom**, **Bank**, **Market**) with **>68 GB** of telemetry organized by `{SYSTEM}/{query.csv, record.csv, telemetry/{YYYY_MM_DD}/{log, metric, trace}/*.csv}`. Metric CSVs include component identifier (`cmdb_id`), KPI name, timestamp, and value.
+- **Evaluation Metrics:** Exact root-cause identification accuracy (component and reason matching against `record.csv`); OpenRCA 2.0 extensions add step-wise causal graph metrics such as Edge F1.
+- **Handling of Missing / Contradictory Evidence:** OpenRCA is designed around evaluating accuracy on fixed real-style telemetry dumps (where noisy/missing signals or competing anomalies occur naturally across microservices) rather than running controlled per-incident ablation/contradiction/insufficiency perturbations or abstention scoring.
 - **Limitations:**
-  - Heavy resource footprint (~32 GB RAM and ~80 GB storage recommended locally), making it impractical for lightweight 20 GB-free laptop experimentation.
-  - Even strong frontier models scored modestly (~11.3% with Claude 3.5 + RCA-agent in initial evaluations), highlighting reasoning gaps on messy telemetry.
-  - Focuses primarily on outcome localization accuracy over fixed dumps rather than controlled single-incident counterfactual perturbations (missing/misleading/contradictory/insufficient slices).
-- **Relevance to Causora:** Demonstrates the value of separating raw telemetry from evaluator ground truth (`record.csv`), structured programmatic filtering before LLM calls, and evaluating intermediate causal support rather than final answers alone.
-- **License & Reuse Conditions:** Code repository under **MIT License**; inspect dataset-specific notices before redistributing any subset.
+  - Heavy resource footprint (~32 GB RAM and ~80 GB local storage recommended), making it impractical for lightweight 20 GB-free laptop experiments.
+  - Low baseline exact accuracy (~11.3% with Claude 3.5 + RCA-agent in initial evaluations) without explicit evidence-sufficiency abstention.
+- **Relevance to Causora:** Motivates strict separation between LLM-visible query/telemetry inputs and evaluator-only `record.csv` ground truth, programmatic evidence filtering before LLM calls, and verifying causal support beyond final labels.
+- **Code vs. Dataset License Rules:** Repository code is under the **MIT License**; dataset-specific terms and attribution notices in `microsoft/OpenRCA` must be checked separately before any redistribution.
 
 ---
 
 ### 2.2 RCAEval
-- **Paper / Project:** *RCAEval: A Benchmark for Root Cause Analysis of Microservice Systems* (`phamquiluan/RCAEval`)
-- **Publication Year:** 2024–2025 (WWW / ASE / FSE associated publications)
-- **Research Objective:** Provide a unified benchmark suite and evaluation harness for comparing classical, statistical, and multi-modal RCA algorithms on microservice failures.
-- **Methodology:** Evaluates fault localization baselines (e.g., BARO and integrated statistical/ML RCA baselines) across standardized microservice failure packages containing `metrics.json`/`metrics.csv`, `logs.csv`, `traces.csv`, and `inject_time.txt`.
-- **Dataset:** **735 real failure cases** across 9 datasets on 3 microservice applications (**Online Boutique**, **Sock Shop**, **Train Ticket**), split into:
-  - **RE1 (375 cases):** Metric-only (CPU, MEM, DISK, DELAY, LOSS).
-  - **RE2 (270 cases):** Multi-modal (metrics, logs, traces; adds SOCKET).
-  - **RE3 (90 cases):** Multi-source telemetry for code-level faults (F1–F5).
-- **Evaluation Metrics:** Ranking metrics: **Top-$K$ Accuracy / Hit Rate @ $K$** ($K = 1, 3, 5$), **Average Rank (AR)**, and **Mean Reciprocal Rank (MRR)**.
-- **Limitations:**
-  - Designed primarily to rank suspect services/metrics on fixed microservice fault-injection runs.
-  - Does not test whether an LLM explanation cites valid evidence IDs, avoids unsupported causal claims, resolves explicit contradictions, or abstains when decisive evidence is removed.
-- **Relevance to Causora:** Provides clear fault taxonomy inspiration (CPU, memory, disk, network delay/loss, socket/dependency issues), pre/post-fault timestamp framing (`inject_time`), and clean dataset modularity. Potential Phase 8+ secondary validation source if disk space permits downloading a tiny subset.
-- **License & Reuse Conditions:** Framework code under **MIT License**; Zenodo/Figshare datasets under **CC BY 4.0** (attribution required); integrated third-party baseline wrappers carry individual licenses listed in the repo's `LICENSES` directory.
+- **Name & Year:** *RCAEval: A Benchmark for Root Cause Analysis of Microservice Systems* (`phamquiluan/RCAEval`), **2024–2025** (WWW / ASE / FSE associated publications).
+- **Objective:** Provide a unified benchmark suite and evaluation harness for comparing classical, statistical, and multi-modal RCA algorithms on microservice failures.
+- **Methodology:** Evaluates statistical and ML fault-localization baselines (e.g., BARO and integrated RCA baselines) across standardized microservice fault-injection packages.
+- **Dataset & Format:** **735 real failure cases** across 9 datasets on 3 microservice applications (**Online Boutique**, **Sock Shop**, **Train Ticket**), split into **RE1** (375 metric-only cases: CPU, MEM, DISK, DELAY, LOSS), **RE2** (270 multi-modal cases adding SOCKET), and **RE3** (90 code-level F1–F5 cases). Each case contains `metrics.json`/`metrics.csv`, `logs.csv`, `traces.csv`, and `inject_time.txt`.
+- **Evaluation Metrics:** **Top-$K$ Accuracy (Hit Rate @ $K$)** for $K = 1, 3, 5$, **Average Rank (AR)**, and **Mean Reciprocal Rank (MRR)**.
+- **Handling of Missing / Contradictory Evidence:** Evaluates ranking accuracy over fixed benchmark fault runs (some cases naturally contain flat/uninformative metrics or competing downstream symptoms), but does not include controlled evidence deletion, misleading/contradictory injection tests, citation auditing, or explicit abstention.
+- **Limitations:** Focused on ranking suspect microservice components/metrics rather than evaluating LLM causal explanations, evidence ID grounding, or abstention behavior.
+- **Relevance to Causora:** Informs Causora's fault categories (CPU, memory, disk, network delay/loss, dependency/socket faults), pre/post-fault timeline framing (`inject_time`), and optional Phase 8+ secondary validation if disk budget permits a tiny subset.
+- **Code vs. Dataset License Rules:** Core framework code is under the **MIT License**; Zenodo/Figshare datasets are published under **CC BY 4.0** (attribution required); integrated third-party baselines retain individual licenses (MIT, Apache-2.0, BSD) listed in the repository's `LICENSES` directory.
 
 ---
 
 ### 2.3 GALA (GALA+)
-- **Paper / Project:** *GALA: Graph-Augmented LLM Agents for Root Cause Analysis and Incident Response in Microservices* (`EvanTian233/GALA-for-RCA`)
-- **Publication Year:** 2026 (ASE '26)
-- **Research Objective:** Reduce LLM hallucinations and bridge fault localization to actionable incident response in microservice architectures.
-- **Methodology:** Four-phase graph-guided multi-agent pipeline:
-  1. Initial hypothesis ranking combining BARO metrics with **STRIX** (trace/topology instability, centrality, and self-latency impact via Reciprocal Rank Fusion).
-  2. Pod-centric context compaction into diagnostic bundles (per-second metrics, filtered exception logs, 1-hop dependency subgraphs).
-  3. Depth-bounded graph-guided parallel investigation.
-  4. Remediation and incident response synthesis.
-- **Dataset:** Microservice multi-modal benchmarks (including RCAEval-style architectures).
-- **Evaluation Metrics:** **AC@1** (Top-1 localization accuracy) and **SURE-Score** (an SRE-guided rubric assessing practical and structural quality of RCA outputs rather than text overlap like BLEU/ROUGE).
-- **Limitations:**
-  - Multi-agent architecture with higher orchestration complexity and multiple LLM calls per incident.
-  - Assumes rich service dependency graphs and distributed traces, which are absent or incomplete in many simpler/partially observed incidents.
-  - Focuses on remediation synthesis rather than deterministic citation verification and abstention calibration under controlled evidence degradation.
-- **Relevance to Causora:** Reinforces compacting noisy telemetry into structured evidence bundles and evaluating output structure rigorously instead of relying on BLEU/ROUGE or raw LLM confidence.
-- **License & Reuse Conditions:** Paper/artifacts reference **CC BY 4.0**; inspect the GitHub repository's license file directly before reusing any code.
+- **Name & Year:** *GALA: Graph-Augmented LLM Agents for Root Cause Analysis and Incident Response in Microservices* (`EvanTian233/GALA-for-RCA`), **2026** (ASE '26).
+- **Objective:** Reduce LLM hallucinations and bridge fault localization to actionable incident response in microservice architectures.
+- **Methodology:** Four-phase graph-guided multi-agent workflow: (1) BARO + **STRIX** topology/trace ranking fused with Reciprocal Rank Fusion, (2) pod-centric diagnostic bundles (per-second metrics, filtered exception logs, 1-hop dependency subgraphs), (3) depth-bounded parallel graph-guided agent search, and (4) remediation synthesis.
+- **Dataset & Format:** Multi-modal microservice observability data (metrics, exception logs, distributed traces, and service dependency topology graphs).
+- **Evaluation Metrics:** **AC@1** (Top-1 localization accuracy) and **SURE-Score** (an SRE-guided rubric assessing practical and structural quality of RCA outputs rather than surface text metrics like BLEU/ROUGE).
+- **Handling of Missing / Contradictory Evidence:** Mitigates noisy/competing downstream signals by bounding agent search along the service dependency graph and compacting telemetry into high-signal bundles, rather than running explicit citation verification or forced abstention on stripped/contradictory evidence.
+- **Limitations:** Multi-agent orchestration requires multiple LLM passes and rich distributed trace topologies that are unavailable in single-node or incomplete-telemetry incidents.
+- **Relevance to Causora:** Shows the value of structured evidence compaction and rubric-based structural evaluation instead of BLEU/ROUGE or uncalibrated confidence scores.
+- **Code vs. Dataset License Rules:** Paper/artifacts reference **CC BY 4.0**; inspect the GitHub repository's license file directly before reusing any code or artifacts.
 
 ---
 
 ### 2.4 OpsLens
-- **Paper / Project:** *OpsLens: Runbook-Free Root Cause Analysis via Multi-agent Collaboration and Tool Management* (`huanghy95/OpsLens`)
-- **Publication Year:** 2026 (ASE 2026)
-- **Research Objective:** Perform multi-modal RCA without relying on static, pre-authored incident runbooks.
-- **Methodology:** Multi-agent LLM collaboration featuring two-stage dynamic tool generation and quality-focused tool management over logs, metrics, and traces.
-- **Dataset:** Multi-modal AIOps benchmarks including **OpenRCA**.
-- **Evaluation Metrics:** Localization precision / Top-$K$ accuracy and tool-use efficiency across agent iterations.
-- **Limitations:**
-  - Cold-start latency and inference cost from dynamic tool generation and multi-agent loops (unsuitable for small local 3B models on 6 GB VRAM).
-  - High sensitivity to missing, unsynchronized, or noisy telemetry and LLM reasoning bottlenecks.
-  - Tightly coupled to OpenRCA-style directory structures.
-- **Relevance to Causora:** Motivates Causora's explicit constraint (Section 3.1 / 12) **not** to adopt a multi-agent or dynamic tool-synthesis architecture in v1, favoring transparent, deterministic Python retrieval and verification instead.
-- **License & Reuse Conditions:** Not yet directly inspected in the repository; verify the root `LICENSE` file in `huanghy95/OpsLens` before any code inspection/reuse. (Causora does not reuse OpsLens code.)
+- **Name & Year:** *OpsLens: Runbook-Free Root Cause Analysis via Multi-agent Collaboration and Tool Management* (`huanghy95/OpsLens`), **2026** (ASE 2026).
+- **Objective:** Perform multi-modal RCA without relying on prebuilt static runbooks or fixed diagnostic playbooks.
+- **Methodology:** Multi-agent LLM collaboration using two-stage dynamic tool generation and quality-focused tool management over logs, metrics, and traces.
+- **Dataset & Format:** Multi-modal observability datasets including **OpenRCA** (`coding/dataset/{System}/telemetry/{Date}/{log, metric, trace}`).
+- **Evaluation Metrics:** Localization precision / Top-$K$ accuracy and tool-use/iteration efficiency across multi-agent diagnostic loops.
+- **Handling of Missing / Contradictory Evidence:** Relies on multi-agent reasoning and dynamically generated analysis tools to recover context from telemetry; remains vulnerable to missing/unsynchronized observability data and LLM reasoning errors, with no deterministic abstention or citation-audit gate.
+- **Limitations:** High inference latency and cold-start overhead from multi-agent loops and dynamic tool synthesis (unsuitable for small local 3B models on 6 GB VRAM), plus sensitivity to telemetry completeness.
+- **Relevance to Causora:** Directly motivates Causora's constraint against multi-agent orchestration and dynamic code-generation loops in v1 in favor of simple, deterministic Python verification.
+- **Code vs. Dataset License Rules:** Repository root `LICENSE` file in `huanghy95/OpsLens` has not been directly inspected yet; verify code license separately from external OpenRCA dataset terms before any reuse. (Causora copies no OpsLens code.)
 
 ---
 
 ### 2.5 SerOps
-- **Paper / Project:** *SerOps* (`getserops/serops`)
-- **Publication Year:** Active open-source project (2024–2026)
-- **Research Objective:** Provide a self-hosted, production-oriented AI RCA service that correlates multi-modal observability signals and recent code changes to explain incidents and cut alert noise.
-- **Methodology:** Periodically scans logs, infrastructure metrics, distributed traces, deployment events, and git commits/diffs to cluster noisy alerts and synthesize timelines pointing to suspect commits/authors.
-- **Dataset:** Designed for live production telemetry streams rather than a static labeled benchmark.
-- **Evaluation Metrics:** Operational alert clustering / incident grouping and natural-language timeline attribution (not a formal perturbation benchmark).
-- **Limitations:**
-  - Production-focused architecture (outside Causora's scope discipline).
-  - Does not provide controlled evidence perturbation testing, selective accuracy / abstention metrics, or deterministic claim-to-evidence auditing against hidden ground truth.
-- **Relevance to Causora:** Shows the practical value of including deployment/configuration-change events alongside logs and metrics in incident timelines.
-- **License & Reuse Conditions:** **GNU AGPL-3.0** (with separate commercial licensing). Because AGPL-3.0 has strong copyleft network requirements and Causora targets MIT licensing, Causora will not copy code from SerOps.
+- **Name & Year:** *SerOps* (`getserops/serops`), **2024–2026** (Active open-source project).
+- **Objective:** Provide a self-hosted, production-oriented AI RCA tool that correlates observability signals and recent code changes to explain incidents and reduce alert noise.
+- **Methodology:** Periodically scans logs, infrastructure metrics, traces, deployment events, and git commits/diffs to group noisy alerts and produce natural-language timelines pointing to probable offending commits/authors.
+- **Dataset & Format:** Live production telemetry streams, deploy metadata, and git commit diffs rather than a static labeled academic benchmark.
+- **Evaluation Metrics:** Operational alert clustering and incident explanation workflows (not a formal quantitative perturbation/abstention benchmark).
+- **Handling of Missing / Contradictory Evidence:** Focuses on cross-signal correlation and alert deduplication for engineering triage; does not implement counterfactual evidence perturbation tests, deterministic citation verification, or formal abstention benchmarks.
+- **Limitations:** Production monitoring/correlation stack outside Causora's scope discipline; no controlled ground-truth perturbation harness.
+- **Relevance to Causora:** Illustrates why deployment/configuration changes alongside logs and metrics are crucial timeline signals for realistic incidents.
+- **Code vs. Dataset License Rules:** **GNU AGPL-3.0** (with separate paid commercial licensing). Because AGPL-3.0 is strong network copyleft and Causora uses the **MIT License**, Causora will not reuse SerOps code.
 
 ---
 
 ### 2.6 LLM Abstention, Evidence Sufficiency, and Perturbation Findings (2024–2025)
-Recent empirical studies on LLM troubleshooting, RAG evidence sufficiency, and AIOps reasoning failure modes highlight three findings central to Causora:
-1. **Severe Over-Answering:** When evidence is missing, partial, or conflicting, LLMs frequently fabricate plausible explanations instead of abstaining (studies on evidence-sufficiency benchmarks report over-answering rates between ~65% and 91% on conflicting/insufficient evidence states).
-2. **Reasoning Failure Modes on Perturbed Telemetry:** Evaluations on messy or perturbed AIOps slices uncover recurring failures including fabricated/hallucinated evidence references and failure to recognize evidential insufficiency.
-3. **Model Scale Does Not Fix Abstention:** Scaling parameter count alone does not reliably teach models when evidence is insufficient; architectural separation between **deterministic verification / abstention gates** and **LLM hypothesis generation** is required.
+Recent studies on LLM troubleshooting, RAG evidence sufficiency, and AIOps reasoning failures establish three core findings:
+1. **High Over-Answering on Insufficient/Conflicting Evidence:** Benchmarks testing missing or conflicting evidence report frontier LLMs over-answering roughly **65%–91%** of the time instead of abstaining.
+2. **Telemetry Perturbation Sensitivity:** When noisy, misaligned, or incomplete telemetry slices are introduced, models exhibit fabricated evidence references and evidential-insufficiency attribution errors.
+3. **Architecture Beats Scale for Abstention:** Increasing parameter count alone does not solve abstention; explicit deterministic verification harnesses and abstention gates are necessary.
 
 ---
 
@@ -110,20 +92,18 @@ Recent empirical studies on LLM troubleshooting, RAG evidence sufficiency, and A
 
 | System / Benchmark | Local 3B-Friendly | Deterministic Citation & Timeline Verifier | Controlled Evidence Perturbations (5 Modes) | Explicit Abstention & Selective Accuracy |
 | --- | --- | --- | --- | --- |
-| **OpenRCA** | No (large telemetry + agent loops) | Partial (OpenRCA 2.0 causal paths) | No | No |
+| **OpenRCA** | No | Partial (OpenRCA 2.0 causal paths) | No | No |
 | **RCAEval** | Yes (classical metrics) | N/A (ranking outputs) | No | No |
-| **GALA / GALA+** | No (multi-agent + traces) | Graph constraints, not deterministic claim audit | No | No |
-| **OpsLens** | No (multi-agent tool gen) | No | No | No |
-| **SerOps** | Partial (prod stack) | No | No | No |
+| **GALA / GALA+** | No | Graph bounding, not claim audit | No | No |
+| **OpsLens** | No | No | No | No |
+| **SerOps** | Partial | No | No | No |
 | **Causora (Target)** | **Yes** (`qwen2.5:3b` / `llama3.2:3b`) | **Yes** | **Yes** | **Yes** |
 
 ---
 
-## 4. Phase 1 Research Verification Checklist
+## 4. Phase 1 Research Checklist
 
-Before advancing to Phase 2+, verify and keep updated:
-- [x] Literature metadata, datasets, metrics, and limitations recorded for OpenRCA, RCAEval, GALA, OpsLens, and SerOps.
-- [x] License compatibility verified (MIT target for Causora; avoid AGPL-3.0 code copying; check individual licenses if any external dataset subset is explored in Phase 8).
-- [x] Novelty boundaries stated honestly (no false claim of inventing grounded RCA or abstention).
-- [ ] Optional (Phase 8): Inspect a small CC BY 4.0 RCAEval sample after synthetic pipeline & experiments are complete, subject to the 20.49 GB local disk budget.
-
+- [x] Literature metadata, datasets, metrics, missing/contradictory handling, and limitations recorded for `OpenRCA`, `RCAEval`, `GALA`, `OpsLens`, and `SerOps`.
+- [x] Code licenses vs. dataset licenses distinguished (`MIT`, `CC BY 4.0`, `AGPL-3.0`; `OpsLens` repo `LICENSE` flagged for manual verification prior to any code reuse).
+- [x] Honest novelty framing documented (lightweight, reproducible implementation of controlled evidence perturbations and deterministic verification for AI-based RCA).
+- [ ] Optional (Phase 8+): Evaluate a small `CC BY 4.0` `RCAEval` subset only after the synthetic pipeline and experiments are complete and verified within the `20.49 GB` disk budget.

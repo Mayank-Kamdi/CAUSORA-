@@ -39,7 +39,7 @@ flowchart TD
 | Module | Package Path (Planned) | Core Responsibility |
 | --- | --- | --- |
 | **1. Data Ingestion** | `src/ingestion/parser.py` | Load CSV/JSON incident evidence files into canonical internal models. |
-| **2. Data Validation** | `src/ingestion/validator.py` | Validate required fields, unique `evidence_id`s, valid ISO timestamps, service names, and event types; flag malformed or missing values explicitly. |
+| **2. Data Validation** | `src/ingestion/validator.py` | Validate required fields, unique evidence `id`s (accepting `evidence_id` as an input alias), valid ISO timestamps, service names, and event types; flag malformed or missing values explicitly. |
 | **3. Timeline Reconstruction** | `src/reconstruction/timeline.py` | Sort events chronologically, normalize/flag invalid timestamps, deduplicate exact duplicates, and preserve source identifiers without assuming sequence equals causality. |
 | **4. Evidence Retrieval** | `src/retrieval/retriever.py` | Rank and retrieve relevant evidence records using keyword search + Scikit-learn TF-IDF cosine similarity (optional embeddings only after baseline passes tests). |
 | **5. AI Investigator** | `src/investigator/llm_client.py`, `prompts.py` | Query local Ollama (`qwen2.5:3b` / `llama3.2:3b`), enforce structured JSON schema via Pydantic, and handle timeouts/malformed JSON explicitly (never silently mark failures as diagnoses). |
@@ -66,7 +66,7 @@ To enforce strict isolation between investigation inputs and evaluation truth, C
   "services_involved": ["deployment", "database", "application"],
   "evidence": [
     {
-      "evidence_id": "E001",
+      "id": "E001",
       "timestamp": "2026-01-10T10:00:00Z",
       "service": "deployment",
       "event_type": "config_change",
@@ -75,7 +75,7 @@ To enforce strict isolation between investigation inputs and evaluation truth, C
       "source": "deploy-audit"
     },
     {
-      "evidence_id": "E002",
+      "id": "E002",
       "timestamp": "2026-01-10T10:00:15Z",
       "service": "database",
       "event_type": "error_log",
