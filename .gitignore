@@ -1,0 +1,32 @@
+# Python virtual environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment variables and secrets
+.env
+.env.*
+
+# Local databases and generated artifacts
+*.db
+*.sqlite
+*.sqlite3
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+experiments/results/*
+!experiments/results/.gitkeep
+
+# Logs and OS/IDE files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
