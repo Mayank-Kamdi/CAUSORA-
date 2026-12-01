@@ -1,3 +1,7 @@
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+addopts = ["-m", "not live_llm"]
+markers = [
+    "live_llm: tests requiring a running local Ollama server and pulled model",
+]
