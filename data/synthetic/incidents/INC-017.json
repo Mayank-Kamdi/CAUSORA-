@@ -1,0 +1,87 @@
+{
+  "incident_id": "INC-017",
+  "title": "Memcached aggressive LRU eviction storm from maxmemory mis-sizing",
+  "description": "Cache hit rate collapsed under rapid key evictions, overloading downstream APIs.",
+  "reported_at": "2026-01-27T09:38:08Z",
+  "severity": "high",
+  "services_involved": [
+    "memcached",
+    "session-api",
+    "user-db"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-27T09:36:19Z",
+      "service": "memcached",
+      "event_type": "metric",
+      "description": "Evictions surged to 14,500 keys/sec with cache hit ratio dropping from 91% to 11%.",
+      "severity": "error",
+      "source": "memcached-exporter",
+      "metadata": {
+        "evictions_s": 14500,
+        "hit_pct": 11.0
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-27T09:37:23Z",
+      "service": "session-api",
+      "event_type": "alert",
+      "description": "HTTP 500 error spike reached 14% on /api/session.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 14.0
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-27T09:36:35Z",
+      "service": "memcached",
+      "event_type": "log",
+      "description": "SERVER_ERROR out of memory storing item; slab class 12 exhausted.",
+      "severity": "error",
+      "source": "memcached-logs",
+      "metadata": {
+        "slab": 12
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-27T09:37:38Z",
+      "service": "session-api",
+      "event_type": "health_check",
+      "description": "Readiness check marked session-api degraded due to high response latency.",
+      "severity": "error",
+      "source": "kubelet",
+      "metadata": {
+        "status": "degraded"
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-27T09:36:51Z",
+      "service": "payment-gateway",
+      "event_type": "health_check",
+      "description": "External processor ping OK (42ms).",
+      "severity": "info",
+      "source": "probe",
+      "metadata": {
+        "rtt_ms": 42
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-27T09:37:08Z",
+      "service": "session-api",
+      "event_type": "metric",
+      "description": "Session lookup latency P95 increased from 18ms to 2900ms.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p95_ms": 2900
+      }
+    }
+  ]
+}

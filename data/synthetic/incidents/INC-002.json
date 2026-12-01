@@ -1,0 +1,99 @@
+{
+  "incident_id": "INC-002",
+  "title": "Order service connection starvation from disabled idle timeout",
+  "description": "Order creation requests stalled after a pool leak configuration shipped without idle eviction.",
+  "reported_at": "2026-01-16T18:45:31Z",
+  "severity": "high",
+  "services_involved": [
+    "config-service",
+    "orders-db",
+    "order-service",
+    "api-gateway"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-16T18:43:55Z",
+      "service": "orders-db",
+      "event_type": "metric",
+      "description": "Idle-in-transaction pooled sessions saturated 50/50 available pool slots.",
+      "severity": "error",
+      "source": "rds-exporter",
+      "metadata": {
+        "active_slots": 50
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-16T18:44:46Z",
+      "service": "order-service",
+      "event_type": "alert",
+      "description": "HTTP 500 internal server errors exceeded 15% SLA budget.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 16.8
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-16T18:45:01Z",
+      "service": "static-cdn",
+      "event_type": "health_check",
+      "description": "Edge asset cache check passed at 99.98% availability.",
+      "severity": "info",
+      "source": "synthetic-probe",
+      "metadata": {
+        "region": "eu-west"
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-16T18:44:12Z",
+      "service": "order-service",
+      "event_type": "log",
+      "description": "SQLTransientConnectionException: HikariPool-1 - Connection is not available after 3000ms.",
+      "severity": "error",
+      "source": "app-logs",
+      "metadata": {
+        "wait_ms": 3000
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-16T18:43:28Z",
+      "service": "notification-worker",
+      "event_type": "metric",
+      "description": "Outbound email queue depth steady at 14 messages.",
+      "severity": "info",
+      "source": "metrics-agent",
+      "metadata": {
+        "depth": 14
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-16T18:44:30Z",
+      "service": "api-gateway",
+      "event_type": "metric",
+      "description": "Gateway upstream response latency climbed to 3600ms for /orders.",
+      "severity": "warning",
+      "source": "envoy",
+      "metadata": {
+        "latency_ms": 3600
+      }
+    },
+    {
+      "id": "E007",
+      "timestamp": "2026-01-16T18:43:15Z",
+      "service": "config-service",
+      "event_type": "config_change",
+      "description": "Set db_pool_idle_timeout_ms=0 and max_lifetime=0 on order-service-prod.",
+      "severity": "warning",
+      "source": "helm-audit",
+      "metadata": {
+        "setting": "db_pool_idle_timeout_ms"
+      }
+    }
+  ]
+}

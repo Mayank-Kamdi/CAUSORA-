@@ -1,0 +1,86 @@
+{
+  "incident_id": "INC-023",
+  "title": "Downstream tax calculation microservice RPC deadline exceeded",
+  "description": "Tax-service hung on unindexed lookup, tripping gRPC DEADLINE_EXCEEDED in cart-service.",
+  "reported_at": "2026-01-31T15:36:09Z",
+  "severity": "high",
+  "services_involved": [
+    "tax-service",
+    "cart-service",
+    "api-gateway"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-31T15:35:06Z",
+      "service": "api-gateway",
+      "event_type": "metric",
+      "description": "Gateway /cart/total latency jumped to 2600ms.",
+      "severity": "warning",
+      "source": "envoy",
+      "metadata": {
+        "latency_ms": 2600
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-31T15:34:48Z",
+      "service": "cdn-edge",
+      "event_type": "metric",
+      "description": "Edge bandwidth utilization steady at 310 Mbps.",
+      "severity": "info",
+      "source": "cdn-metrics",
+      "metadata": {
+        "mbps": 310
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-31T15:35:39Z",
+      "service": "cart-service",
+      "event_type": "health_check",
+      "description": "Dependency readiness probe reported tax-service circuit breaker OPEN.",
+      "severity": "warning",
+      "source": "circuit-breaker",
+      "metadata": {
+        "state": "OPEN"
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-31T15:34:36Z",
+      "service": "cart-service",
+      "event_type": "log",
+      "description": "grpc.RpcError: StatusCode.DEADLINE_EXCEEDED calling tax-service:50051 after 2000ms.",
+      "severity": "error",
+      "source": "cart-logs",
+      "metadata": {
+        "deadline_ms": 2000
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-31T15:34:16Z",
+      "service": "tax-service",
+      "event_type": "metric",
+      "description": "Internal tax-service processing P99 degraded from 25ms to 9400ms.",
+      "severity": "error",
+      "source": "prometheus",
+      "metadata": {
+        "p99_ms": 9400
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-31T15:35:25Z",
+      "service": "cart-service",
+      "event_type": "alert",
+      "description": "HTTP 500/504 error rate exceeded 18% on cart calculations.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 18.5
+      }
+    }
+  ]
+}

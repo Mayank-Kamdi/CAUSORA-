@@ -1,0 +1,17 @@
+{
+  "incident_id": "INC-007",
+  "root_cause": "cpu_saturation",
+  "critical_evidence_ids": [
+    "E004",
+    "E005"
+  ],
+  "supporting_evidence_ids": [
+    "E002",
+    "E003",
+    "E006"
+  ],
+  "contradictory_evidence_ids": [],
+  "expected_abstain": false,
+  "category": "cpu_saturation",
+  "notes": "Regex backtracking saturated CPU cores and throttled container scheduling."
+}

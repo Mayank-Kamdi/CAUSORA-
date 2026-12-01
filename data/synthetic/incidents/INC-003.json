@@ -1,0 +1,99 @@
+{
+  "incident_id": "INC-003",
+  "title": "Billing API connection pool exhaustion after replica count scale-up",
+  "description": "Scaling billing-api replicas overwhelmed max_connections due to oversized per-pod pool limit.",
+  "reported_at": "2026-01-17T11:39:23Z",
+  "severity": "critical",
+  "services_involved": [
+    "deployment",
+    "billing-db",
+    "billing-api"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-17T11:38:37Z",
+      "service": "billing-api",
+      "event_type": "alert",
+      "description": "Sustained HTTP 500 failure alert firing on /api/invoices.",
+      "severity": "critical",
+      "source": "pager-alerts",
+      "metadata": {
+        "status": 500
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-17T11:38:03Z",
+      "service": "billing-api",
+      "event_type": "log",
+      "description": "Pool acquire failure: backend refused new connection on tcp/5432.",
+      "severity": "error",
+      "source": "uvicorn-logs",
+      "metadata": {
+        "port": 5432
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-17T11:37:20Z",
+      "service": "deployment",
+      "event_type": "deployment",
+      "description": "Scaled billing-api from 4 to 16 replicas with hardcoded DB_POOL_SIZE=25 (400 requested vs 150 max).",
+      "severity": "info",
+      "source": "argocd",
+      "metadata": {
+        "replicas": 16,
+        "pool_per_pod": 25
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-17T11:38:17Z",
+      "service": "billing-api",
+      "event_type": "metric",
+      "description": "P95 request duration surged from 95ms to 5100ms.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p95_ms": 5100
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-17T11:37:02Z",
+      "service": "audit-archiver",
+      "event_type": "log",
+      "description": "Daily S3 invoice archive rotation succeeded (412 objects).",
+      "severity": "info",
+      "source": "batch-logs",
+      "metadata": {
+        "objects": 412
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-17T11:37:46Z",
+      "service": "billing-db",
+      "event_type": "log",
+      "description": "FATAL: remaining connection slots are reserved for non-replication superuser connections.",
+      "severity": "critical",
+      "source": "postgres",
+      "metadata": {
+        "max_connections": 150
+      }
+    },
+    {
+      "id": "E007",
+      "timestamp": "2026-01-17T11:38:53Z",
+      "service": "billing-api",
+      "event_type": "health_check",
+      "description": "Liveness/readiness probe timed out waiting for DB-backed health check.",
+      "severity": "error",
+      "source": "kubelet",
+      "metadata": {
+        "timeout_s": 5
+      }
+    }
+  ]
+}

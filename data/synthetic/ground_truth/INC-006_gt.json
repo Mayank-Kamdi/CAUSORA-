@@ -1,0 +1,17 @@
+{
+  "incident_id": "INC-006",
+  "root_cause": "memory_exhaustion",
+  "critical_evidence_ids": [
+    "E001",
+    "E003"
+  ],
+  "supporting_evidence_ids": [
+    "E002",
+    "E005",
+    "E006"
+  ],
+  "contradictory_evidence_ids": [],
+  "expected_abstain": false,
+  "category": "memory_exhaustion",
+  "notes": "Unbounded session map growth led to MemoryError and downstream 503s."
+}

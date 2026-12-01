@@ -1,0 +1,87 @@
+{
+  "incident_id": "INC-022",
+  "title": "External payment provider API stalls exhausting checkout threads",
+  "description": "Third-party Stripe-like payment gateway hung for 30s+, stalling checkout workers.",
+  "reported_at": "2026-01-30T22:37:05Z",
+  "severity": "high",
+  "services_involved": [
+    "fraud-gateway-ext",
+    "payment-service",
+    "checkout-api"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-30T22:35:03Z",
+      "service": "catalog-api",
+      "event_type": "metric",
+      "description": "Catalog cache hit ratio healthy at 95.1%.",
+      "severity": "info",
+      "source": "prometheus",
+      "metadata": {
+        "hit_pct": 95.1
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-30T22:35:23Z",
+      "service": "payment-service",
+      "event_type": "trace",
+      "description": "Outbound HTTPS POST https://psp.partner.example/charge timed out after 30000ms (upstream stall).",
+      "severity": "error",
+      "source": "otel-tracer",
+      "metadata": {
+        "upstream": "psp.partner.example",
+        "timeout_ms": 30000
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-30T22:35:41Z",
+      "service": "fraud-gateway-ext",
+      "event_type": "metric",
+      "description": "Partner dependency response P99 spiked from 240ms to 31500ms.",
+      "severity": "critical",
+      "source": "egress-proxy",
+      "metadata": {
+        "p99_ms": 31500
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-30T22:36:02Z",
+      "service": "checkout-api",
+      "event_type": "metric",
+      "description": "Checkout API P99 latency jumped from 320ms to 12400ms waiting on payment-service.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p99_ms": 12400
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-30T22:36:19Z",
+      "service": "checkout-api",
+      "event_type": "alert",
+      "description": "HTTP 504 Gateway Timeout rate reached 27% on /checkout/confirm.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 27.2
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-30T22:36:35Z",
+      "service": "payment-service",
+      "event_type": "health_check",
+      "description": "Worker thread pool saturated; health probe returned HTTP 503.",
+      "severity": "error",
+      "source": "kubelet",
+      "metadata": {
+        "status": 503
+      }
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "incident_id": "INC-015",
+  "title": "Bad N+1 query regression in catalog-api v5.0.0",
+  "description": "Release v5.0.0 replaced batched product lookups with per-item ORM queries.",
+  "reported_at": "2026-01-25T23:09:21+00:00",
+  "severity": "high",
+  "services_involved": [
+    "deployment",
+    "catalog-api",
+    "catalog-db"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-25T23:08:04+00:00",
+      "service": "catalog-db",
+      "event_type": "metric",
+      "description": "Read query throughput spiked 18x to 24,000 QPS.",
+      "severity": "warning",
+      "source": "pg-exporter",
+      "metadata": {
+        "qps": 24000
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-25T23:07:44+00:00",
+      "service": "catalog-api",
+      "event_type": "trace",
+      "description": "Single /v1/catalog request executed 420 sequential SELECT queries after v5.0.0 release.",
+      "severity": "error",
+      "source": "otel-tracer",
+      "metadata": {
+        "queries_per_req": 420
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-25T23:08:18+00:00",
+      "service": "catalog-api",
+      "event_type": "metric",
+      "description": "P99 endpoint latency climbed from 85ms to 5300ms.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p99_ms": 5300
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-25T23:07:21+00:00",
+      "service": "deployment",
+      "event_type": "deployment",
+      "description": "Promoted catalog-api v5.0.0 modifying ProductListSerializer.",
+      "severity": "info",
+      "source": "argocd",
+      "metadata": {
+        "version": "v5.0.0"
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-25T23:07:01+00:00",
+      "service": "email-service",
+      "event_type": "log",
+      "description": "Transactional SMTP relay test passed.",
+      "severity": "info",
+      "source": "probe",
+      "metadata": {
+        "status": "ok"
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-25T23:08:51+00:00",
+      "service": "auth-service",
+      "event_type": "metric",
+      "description": "Token validation throughput normal at 600 req/s.",
+      "severity": "info",
+      "source": "prometheus",
+      "metadata": {
+        "rps": 600
+      }
+    },
+    {
+      "id": "E007",
+      "timestamp": "2026-01-25T23:08:35+00:00",
+      "service": "catalog-api",
+      "event_type": "alert",
+      "description": "HTTP 504 gateway timeouts exceeded 16% on /v1/catalog.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 16.2
+      }
+    }
+  ]
+}

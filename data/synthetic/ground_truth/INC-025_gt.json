@@ -1,0 +1,17 @@
+{
+  "incident_id": "INC-025",
+  "root_cause": "auth_permission_misconfiguration",
+  "critical_evidence_ids": [
+    "E003",
+    "E005"
+  ],
+  "supporting_evidence_ids": [
+    "E001",
+    "E004",
+    "E006"
+  ],
+  "contradictory_evidence_ids": [],
+  "expected_abstain": false,
+  "category": "auth_permission_misconfiguration",
+  "notes": "JWT key rotation mismatch broke signature validation across services."
+}

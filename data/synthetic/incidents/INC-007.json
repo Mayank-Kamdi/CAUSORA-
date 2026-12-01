@@ -1,0 +1,86 @@
+{
+  "incident_id": "INC-007",
+  "title": "Image thumbnailer CPU throttling under regex backtracking storm",
+  "description": "Media worker saturated all allocated CPU cores during malformed filename parsing.",
+  "reported_at": "2026-01-20T12:35:00+05:30",
+  "severity": "high",
+  "services_involved": [
+    "media-worker",
+    "upload-api"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-20T12:33:01+05:30",
+      "service": "postgres-replica",
+      "event_type": "metric",
+      "description": "Replication lag nominal at 12ms.",
+      "severity": "info",
+      "source": "pg-exporter",
+      "metadata": {
+        "lag_ms": 12
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-20T12:33:57+05:30",
+      "service": "upload-api",
+      "event_type": "metric",
+      "description": "API P99 latency escalated from 150ms to 5400ms.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p99_ms": 5400
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-20T12:34:30+05:30",
+      "service": "media-worker",
+      "event_type": "health_check",
+      "description": "Kubelet health probe failed: context deadline exceeded.",
+      "severity": "error",
+      "source": "kubelet",
+      "metadata": {
+        "probe": "liveness"
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-20T12:33:20+05:30",
+      "service": "media-worker",
+      "event_type": "metric",
+      "description": "CPU utilization pinned at 100.0% across 4 cores; CFS CPU throttling reached 84% of periods.",
+      "severity": "critical",
+      "source": "cadvisor",
+      "metadata": {
+        "cpu_pct": 100.0,
+        "throttled_pct": 84.0
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-20T12:33:38+05:30",
+      "service": "media-worker",
+      "event_type": "log",
+      "description": "Event loop blocked for 4280ms inside sanitize_filename catastrophic regex backtracking.",
+      "severity": "error",
+      "source": "worker-logs",
+      "metadata": {
+        "blocked_ms": 4280
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-20T12:34:14+05:30",
+      "service": "upload-api",
+      "event_type": "alert",
+      "description": "HTTP 500/504 error rate crossed 19% on /v1/media/upload.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 19.3
+      }
+    }
+  ]
+}

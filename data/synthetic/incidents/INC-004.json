@@ -1,0 +1,85 @@
+{
+  "incident_id": "INC-004",
+  "title": "Report exporter OOMKill during unbounded PDF buffering",
+  "description": "Report exporter pods repeatedly crashed under load with exit code 137.",
+  "reported_at": "2026-01-18T04:24:01Z",
+  "severity": "critical",
+  "services_involved": [
+    "report-exporter",
+    "api-gateway"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-18T04:22:24Z",
+      "service": "report-exporter",
+      "event_type": "metric",
+      "description": "Container RSS memory climbed monotonically from 520MiB to 2046MiB (limit 2048MiB).",
+      "severity": "warning",
+      "source": "cadvisor",
+      "metadata": {
+        "rss_mib": 2046
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-18T04:22:02Z",
+      "service": "auth-proxy",
+      "event_type": "health_check",
+      "description": "JWKS key verification endpoint healthy (latency 8ms).",
+      "severity": "info",
+      "source": "probe",
+      "metadata": {
+        "latency_ms": 8
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-18T04:22:55Z",
+      "service": "api-gateway",
+      "event_type": "log",
+      "description": "Upstream connection reset by peer while proxying /v2/reports/export.",
+      "severity": "error",
+      "source": "nginx-ingress",
+      "metadata": {
+        "status": 502
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-18T04:23:31Z",
+      "service": "report-exporter",
+      "event_type": "metric",
+      "description": "Average response latency spiked to 6200ms during pod restart backoff.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "avg_ms": 6200
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-18T04:23:10Z",
+      "service": "report-exporter",
+      "event_type": "alert",
+      "description": "HTTP 5xx error rate reached 34% following worker container restarts.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 34.0
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-18T04:22:40Z",
+      "service": "report-exporter",
+      "event_type": "log",
+      "description": "Kernel OOM killer terminated process python3 (pid 412, exit code 137) during export buffer allocation.",
+      "severity": "critical",
+      "source": "kernel-dmesg",
+      "metadata": {
+        "exit_code": 137
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "incident_id": "INC-029",
+  "root_cause": "queue_backlog",
+  "critical_evidence_ids": [
+    "E002",
+    "E005"
+  ],
+  "supporting_evidence_ids": [
+    "E001",
+    "E003",
+    "E004"
+  ],
+  "contradictory_evidence_ids": [],
+  "expected_abstain": false,
+  "category": "queue_backlog",
+  "notes": "Unchecked poison-pill message retry loop starved consumer capacity and grew backlog."
+}

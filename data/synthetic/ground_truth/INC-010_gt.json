@@ -1,0 +1,17 @@
+{
+  "incident_id": "INC-010",
+  "root_cause": "network_connectivity_failure",
+  "critical_evidence_ids": [
+    "E002",
+    "E003"
+  ],
+  "supporting_evidence_ids": [
+    "E001",
+    "E004",
+    "E006"
+  ],
+  "contradictory_evidence_ids": [],
+  "expected_abstain": false,
+  "category": "network_connectivity_failure",
+  "notes": "Network packet loss and TCP SYN timeouts caused downstream gateway failures."
+}

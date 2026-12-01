@@ -1,0 +1,86 @@
+{
+  "incident_id": "INC-014",
+  "title": "Broken schema migration compatibility in profile-api v2.3.1",
+  "description": "Application deploy referenced renamed column user_handle before schema update.",
+  "reported_at": "2026-01-25T12:07:08+05:30",
+  "severity": "high",
+  "services_involved": [
+    "deployment",
+    "profile-api",
+    "user-db"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-25T12:05:17+05:30",
+      "service": "deployment",
+      "event_type": "deployment",
+      "description": "Deployed profile-api v2.3.1 querying column users.user_handle.",
+      "severity": "info",
+      "source": "github-actions",
+      "metadata": {
+        "release": "v2.3.1"
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-25T12:05:28+05:30",
+      "service": "media-cdn",
+      "event_type": "metric",
+      "description": "Static CDN origin hit ratio normal at 96.4%.",
+      "severity": "info",
+      "source": "cdn-metrics",
+      "metadata": {
+        "hit_ratio": 96.4
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-25T12:06:19+05:30",
+      "service": "profile-api",
+      "event_type": "metric",
+      "description": "API P99 response latency climbed to 2400ms on retry storm.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p99_ms": 2400
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-25T12:06:01+05:30",
+      "service": "profile-api",
+      "event_type": "alert",
+      "description": "HTTP 500 responses jumped to 45% on /api/profile.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 45.0
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-25T12:05:45+05:30",
+      "service": "profile-api",
+      "event_type": "log",
+      "description": "psycopg.errors.UndefinedColumn: column users.user_handle does not exist (introduced in v2.3.1).",
+      "severity": "error",
+      "source": "app-logs",
+      "metadata": {
+        "sqlstate": "42703"
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-25T12:06:38+05:30",
+      "service": "profile-api",
+      "event_type": "health_check",
+      "description": "Canary verification gate failed: error budget burn rate > 14x.",
+      "severity": "error",
+      "source": "rollout-controller",
+      "metadata": {
+        "burn_rate": 14.2
+      }
+    }
+  ]
+}

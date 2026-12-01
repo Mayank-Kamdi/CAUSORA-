@@ -1,0 +1,86 @@
+{
+  "incident_id": "INC-010",
+  "title": "Cross-AZ packet loss isolating backend payment nodes",
+  "description": "Security group and switch interface degradation dropped packets between app and payment subnets.",
+  "reported_at": "2026-01-22T10:11:03+00:00",
+  "severity": "critical",
+  "services_involved": [
+    "vpc-network",
+    "payment-api",
+    "checkout-api"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-22T10:09:58+00:00",
+      "service": "checkout-api",
+      "event_type": "metric",
+      "description": "P99 API latency increased from 130ms to 8100ms.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p99_ms": 8100
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-22T10:09:23+00:00",
+      "service": "vpc-network",
+      "event_type": "network",
+      "description": "Packet loss between zone-a and zone-b spiked from 0.0% to 46.5%; TCP retransmits surged 30x.",
+      "severity": "critical",
+      "source": "flow-monitor",
+      "metadata": {
+        "packet_loss_pct": 46.5
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-22T10:09:38+00:00",
+      "service": "checkout-api",
+      "event_type": "network",
+      "description": "TCP SYN timeout connecting to payment-api (10.24.8.19:8443): EHOSTUNREACH / connect timed out.",
+      "severity": "error",
+      "source": "net-probe",
+      "metadata": {
+        "target": "10.24.8.19:8443"
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-22T10:10:33+00:00",
+      "service": "payment-api",
+      "event_type": "health_check",
+      "description": "Cross-zone health check failed with network unreachable.",
+      "severity": "error",
+      "source": "consul",
+      "metadata": {
+        "zone": "zone-b"
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-22T10:09:01+00:00",
+      "service": "metrics-router",
+      "event_type": "metric",
+      "description": "Ingress TLS handshakes normal at 420/s.",
+      "severity": "info",
+      "source": "envoy",
+      "metadata": {
+        "rps": 420
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-22T10:10:15+00:00",
+      "service": "checkout-api",
+      "event_type": "alert",
+      "description": "HTTP 502/504 error rate exceeded 28% on /api/pay.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 28.4
+      }
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "incident_id": "INC-009",
+  "title": "Crypto signing service starved by uncached bcrypt cost burst",
+  "description": "Token signer saturated CPU during login spike with cost factor 15 hashing.",
+  "reported_at": "2026-01-21T17:26:56Z",
+  "severity": "high",
+  "services_involved": [
+    "token-signer",
+    "login-api"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-21T17:25:02Z",
+      "service": "redis-session",
+      "event_type": "metric",
+      "description": "Redis memory utilization steady at 38%.",
+      "severity": "info",
+      "source": "redis-exporter",
+      "metadata": {
+        "mem_pct": 38
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-21T17:25:19Z",
+      "service": "token-signer",
+      "event_type": "metric",
+      "description": "CPU utilization sustained at 99.8% with run-queue length 38 threads.",
+      "severity": "critical",
+      "source": "node-exporter",
+      "metadata": {
+        "cpu_pct": 99.8,
+        "runq": 38
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-21T17:25:36Z",
+      "service": "token-signer",
+      "event_type": "log",
+      "description": "Thread pool saturated computing bcrypt cost=15 hashes without rate shedding.",
+      "severity": "warning",
+      "source": "auth-logs",
+      "metadata": {
+        "cost": 15
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-21T17:25:55Z",
+      "service": "login-api",
+      "event_type": "metric",
+      "description": "Login endpoint P95 latency rose from 180ms to 6800ms.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p95_ms": 6800
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-21T17:26:10Z",
+      "service": "login-api",
+      "event_type": "alert",
+      "description": "HTTP 503 service unavailable rate surpassed 22% on /oauth/token.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 22.1
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-21T17:26:26Z",
+      "service": "token-signer",
+      "event_type": "health_check",
+      "description": "Readiness check /readyz timed out after 2000ms.",
+      "severity": "error",
+      "source": "kubelet",
+      "metadata": {
+        "timeout_ms": 2000
+      }
+    }
+  ]
+}

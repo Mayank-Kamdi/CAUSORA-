@@ -1,0 +1,98 @@
+{
+  "incident_id": "INC-030",
+  "title": "Kafka consumer rebalance storm stalling billing stream",
+  "description": "Slow batch processing exceeded max.poll.interval.ms, causing continuous consumer group rebalances.",
+  "reported_at": "2026-02-05T14:19:21+00:00",
+  "severity": "high",
+  "services_involved": [
+    "kafka-group",
+    "billing-consumer",
+    "billing-api"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-02-05T14:17:01+00:00",
+      "service": "storage-gateway",
+      "event_type": "health_check",
+      "description": "Object store health probe passed (200 OK).",
+      "severity": "info",
+      "source": "probe",
+      "metadata": {
+        "status": 200
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-02-05T14:17:20+00:00",
+      "service": "billing-consumer",
+      "event_type": "log",
+      "description": "Kafka consumer kicked out of group 'billing-v1' after max.poll.interval.ms=300000 exceeded; rebalance storm active.",
+      "severity": "error",
+      "source": "kafka-consumer",
+      "metadata": {
+        "max_poll_ms": 300000
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-02-05T14:17:40+00:00",
+      "service": "kafka-group",
+      "event_type": "metric",
+      "description": "Consumer group 'billing-v1' lag surged from 45 to 124,000 offsets across 12 partitions.",
+      "severity": "critical",
+      "source": "burrow",
+      "metadata": {
+        "lag": 124000
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-02-05T14:17:57+00:00",
+      "service": "billing-api",
+      "event_type": "metric",
+      "description": "Invoice status P95 API latency rose from 110ms to 6400ms.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p95_ms": 6400
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-02-05T14:18:16+00:00",
+      "service": "billing-api",
+      "event_type": "alert",
+      "description": "HTTP 503 backpressure errors exceeded 20% threshold.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 20.4
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-02-05T14:18:33+00:00",
+      "service": "billing-consumer",
+      "event_type": "health_check",
+      "description": "Readiness check failed: consumer stuck in PreparingRebalance state.",
+      "severity": "error",
+      "source": "kubelet",
+      "metadata": {
+        "state": "PreparingRebalance"
+      }
+    },
+    {
+      "id": "E007",
+      "timestamp": "2026-02-05T14:18:51+00:00",
+      "service": "ingress-gw",
+      "event_type": "metric",
+      "description": "TLS certificate validity 180 days remaining.",
+      "severity": "info",
+      "source": "cert-monitor",
+      "metadata": {
+        "days_left": 180
+      }
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "incident_id": "INC-006",
+  "title": "Stream aggregator memory leak in session map",
+  "description": "Telemetry aggregator exhausted host RAM and triggered swap thrashing.",
+  "reported_at": "2026-01-19T14:15:08Z",
+  "severity": "high",
+  "services_involved": [
+    "stream-aggregator",
+    "ingest-gateway"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-19T14:13:14Z",
+      "service": "stream-aggregator",
+      "event_type": "metric",
+      "description": "Process virtual memory grew by 180MiB/min without release; free host memory dropped to 42MiB.",
+      "severity": "warning",
+      "source": "node-exporter",
+      "metadata": {
+        "free_mib": 42
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-19T14:14:03Z",
+      "service": "stream-aggregator",
+      "event_type": "metric",
+      "description": "Major page faults jumped to 4800/s due to memory pressure.",
+      "severity": "error",
+      "source": "cadvisor",
+      "metadata": {
+        "page_faults_s": 4800
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-19T14:13:45Z",
+      "service": "stream-aggregator",
+      "event_type": "log",
+      "description": "MemoryError: unable to allocate 64.0 MiB array in session_window_cache.",
+      "severity": "critical",
+      "source": "worker-stderr",
+      "metadata": {
+        "alloc_mib": 64
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-19T14:13:24Z",
+      "service": "dns-resolver",
+      "event_type": "metric",
+      "description": "Internal DNS lookup latency steady at 1.9ms.",
+      "severity": "info",
+      "source": "coredns",
+      "metadata": {
+        "p95_ms": 1.9
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-19T14:14:19Z",
+      "service": "ingest-gateway",
+      "event_type": "metric",
+      "description": "Request latency P95 rose from 65ms to 3900ms.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p95_ms": 3900
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-19T14:14:38Z",
+      "service": "ingest-gateway",
+      "event_type": "alert",
+      "description": "High HTTP 503 error rate alert triggered for stream ingestion.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "status": 503
+      }
+    }
+  ]
+}

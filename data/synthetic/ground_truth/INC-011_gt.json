@@ -1,0 +1,17 @@
+{
+  "incident_id": "INC-011",
+  "root_cause": "network_connectivity_failure",
+  "critical_evidence_ids": [
+    "E002",
+    "E004"
+  ],
+  "supporting_evidence_ids": [
+    "E001",
+    "E003",
+    "E006"
+  ],
+  "contradictory_evidence_ids": [],
+  "expected_abstain": false,
+  "category": "network_connectivity_failure",
+  "notes": "Internal DNS SERVFAIL prevented hostname resolution across healthy backend pods."
+}

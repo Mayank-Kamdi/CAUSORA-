@@ -1,0 +1,17 @@
+{
+  "incident_id": "INC-015",
+  "root_cause": "deployment_regression",
+  "critical_evidence_ids": [
+    "E002",
+    "E004"
+  ],
+  "supporting_evidence_ids": [
+    "E001",
+    "E003",
+    "E007"
+  ],
+  "contradictory_evidence_ids": [],
+  "expected_abstain": false,
+  "category": "deployment_regression",
+  "notes": "Release v5.0.0 introduced an N+1 query regression inflating latency and QPS."
+}

@@ -1,0 +1,98 @@
+{
+  "incident_id": "INC-018",
+  "title": "Accidental global Redis FLUSHALL triggering origin overload",
+  "description": "Automated maintenance script flushed entire Redis keyspace during peak hours.",
+  "reported_at": "2026-01-28T02:05:19Z",
+  "severity": "high",
+  "services_involved": [
+    "redis-cache",
+    "feed-api",
+    "feed-db"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-28T02:03:01Z",
+      "service": "search-api",
+      "event_type": "metric",
+      "description": "Search latency stable at 52ms.",
+      "severity": "info",
+      "source": "prometheus",
+      "metadata": {
+        "p95_ms": 52
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-28T02:03:41Z",
+      "service": "feed-api",
+      "event_type": "metric",
+      "description": "Cache miss rate jumped from 4% to 98.7% within 15 seconds.",
+      "severity": "error",
+      "source": "prometheus",
+      "metadata": {
+        "miss_pct": 98.7
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-28T02:04:14Z",
+      "service": "feed-api",
+      "event_type": "metric",
+      "description": "P99 API latency climbed from 60ms to 5700ms.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p99_ms": 5700
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-28T02:04:33Z",
+      "service": "feed-api",
+      "event_type": "alert",
+      "description": "HTTP 503 error rate reached 19% across feed-api.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 19.0
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-28T02:04:49Z",
+      "service": "metrics-agent",
+      "event_type": "log",
+      "description": "Scrape interval completed cleanly in 180ms.",
+      "severity": "info",
+      "source": "prometheus",
+      "metadata": {
+        "scrape_ms": 180
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-28T02:03:22Z",
+      "service": "redis-cache",
+      "event_type": "log",
+      "description": "Command FLUSHALL executed by admin-maintenance-job; 2,400,000 keys purged.",
+      "severity": "critical",
+      "source": "redis-audit",
+      "metadata": {
+        "keys_purged": 2400000
+      }
+    },
+    {
+      "id": "E007",
+      "timestamp": "2026-01-28T02:03:57Z",
+      "service": "feed-db",
+      "event_type": "metric",
+      "description": "Origin read IOPS saturated storage ceiling at 9500 IOPS.",
+      "severity": "warning",
+      "source": "rds-exporter",
+      "metadata": {
+        "iops": 9500
+      }
+    }
+  ]
+}

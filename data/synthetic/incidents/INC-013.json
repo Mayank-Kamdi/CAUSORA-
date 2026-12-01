@@ -1,0 +1,86 @@
+{
+  "incident_id": "INC-013",
+  "title": "NullPointerException regression in checkout-service v3.8.0",
+  "description": "Fresh canary deployment introduced an unhandled null coupon attribute crash.",
+  "reported_at": "2026-01-24T13:38:01Z",
+  "severity": "critical",
+  "services_involved": [
+    "deployment",
+    "checkout-service",
+    "api-gateway"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-24T13:36:01Z",
+      "service": "checkout-service",
+      "event_type": "metric",
+      "description": "Pre-deploy baseline HTTP 500 rate 0.02% and P99 latency 105ms.",
+      "severity": "info",
+      "source": "prometheus",
+      "metadata": {
+        "baseline_err_pct": 0.02
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-24T13:36:22Z",
+      "service": "deployment",
+      "event_type": "deployment",
+      "description": "Rolled out checkout-service image tag v3.8.0 (commit 9f41c2a) to 100% production pods.",
+      "severity": "info",
+      "source": "ci-cd",
+      "metadata": {
+        "version": "v3.8.0"
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-24T13:36:43Z",
+      "service": "checkout-service",
+      "event_type": "log",
+      "description": "Unhandled TypeError: Cannot read properties of null (reading 'discountCents') in applyCoupon v3.8.0.",
+      "severity": "critical",
+      "source": "app-logs",
+      "metadata": {
+        "version": "v3.8.0"
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-24T13:36:58Z",
+      "service": "api-gateway",
+      "event_type": "alert",
+      "description": "HTTP 500 error rate spiked from 0.02% to 38.5% immediately post-rollout.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 38.5
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-24T13:37:15Z",
+      "service": "checkout-service",
+      "event_type": "metric",
+      "description": "P95 latency increased from 105ms to 1950ms due to crash retries.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p95_ms": 1950
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-24T13:37:31Z",
+      "service": "checkout-service",
+      "event_type": "health_check",
+      "description": "Pod restart count climbed to 9 within 2 minutes.",
+      "severity": "error",
+      "source": "kubelet",
+      "metadata": {
+        "restarts": 9
+      }
+    }
+  ]
+}

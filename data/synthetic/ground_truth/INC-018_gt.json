@@ -1,0 +1,17 @@
+{
+  "incident_id": "INC-018",
+  "root_cause": "cache_failure",
+  "critical_evidence_ids": [
+    "E002",
+    "E006"
+  ],
+  "supporting_evidence_ids": [
+    "E003",
+    "E004",
+    "E007"
+  ],
+  "contradictory_evidence_ids": [],
+  "expected_abstain": false,
+  "category": "cache_failure",
+  "notes": "FLUSHALL emptied the cache keyspace, causing a 98.7% miss spike."
+}

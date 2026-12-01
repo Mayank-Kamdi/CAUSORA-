@@ -1,0 +1,86 @@
+{
+  "incident_id": "INC-026",
+  "title": "IAM role policy change revoking S3 read/write permissions",
+  "description": "Tightened IAM policy removed s3:PutObject and s3:GetObject for media-service.",
+  "reported_at": "2026-02-02T18:02:09Z",
+  "severity": "high",
+  "services_involved": [
+    "iam-policy",
+    "media-service",
+    "web-api"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-02-02T18:00:18Z",
+      "service": "iam-policy",
+      "event_type": "config_change",
+      "description": "Updated IAM role media-service-prod-role removing s3:PutObject on bucket prod-media-assets.",
+      "severity": "warning",
+      "source": "cloud-audit",
+      "metadata": {
+        "iam_role": "media-service-prod-role"
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-02-02T18:00:32Z",
+      "service": "media-service",
+      "event_type": "log",
+      "description": "AccessDenied (403 Forbidden): User arn:iam::role/media-service-prod-role is not authorized to perform s3:PutObject.",
+      "severity": "error",
+      "source": "app-logs",
+      "metadata": {
+        "code": "AccessDenied"
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-02-02T18:00:46Z",
+      "service": "billing-worker",
+      "event_type": "log",
+      "description": "Batch ledger reconciliation finished with 0 discrepancies.",
+      "severity": "info",
+      "source": "worker-logs",
+      "metadata": {
+        "status": "clean"
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-02-02T18:01:05Z",
+      "service": "web-api",
+      "event_type": "alert",
+      "description": "HTTP 500 error rate spiked to 26% on media upload routes.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 26.0
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-02-02T18:01:24Z",
+      "service": "web-api",
+      "event_type": "metric",
+      "description": "Upload API P95 latency rose due to client retries.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p95_ms": 2100
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-02-02T18:01:39Z",
+      "service": "media-service",
+      "event_type": "health_check",
+      "description": "Storage dependency check failed with HTTP 403 Forbidden.",
+      "severity": "error",
+      "source": "kubelet",
+      "metadata": {
+        "status": 403
+      }
+    }
+  ]
+}

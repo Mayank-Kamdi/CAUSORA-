@@ -1,0 +1,17 @@
+{
+  "incident_id": "INC-016",
+  "root_cause": "cache_failure",
+  "critical_evidence_ids": [
+    "E002",
+    "E003"
+  ],
+  "supporting_evidence_ids": [
+    "E004",
+    "E005",
+    "E006"
+  ],
+  "contradictory_evidence_ids": [],
+  "expected_abstain": false,
+  "category": "cache_failure",
+  "notes": "Redis node failure collapsed cache hit ratio and triggered DB read stampede."
+}

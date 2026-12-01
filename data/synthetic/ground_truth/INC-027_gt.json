@@ -1,0 +1,17 @@
+{
+  "incident_id": "INC-027",
+  "root_cause": "auth_permission_misconfiguration",
+  "critical_evidence_ids": [
+    "E002",
+    "E003"
+  ],
+  "supporting_evidence_ids": [
+    "E004",
+    "E005",
+    "E006"
+  ],
+  "contradictory_evidence_ids": [],
+  "expected_abstain": false,
+  "category": "auth_permission_misconfiguration",
+  "notes": "Password rotation desync caused 28P01 authentication rejections."
+}

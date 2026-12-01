@@ -1,0 +1,86 @@
+{
+  "incident_id": "INC-016",
+  "title": "Redis cluster primary crash causing cache stampede",
+  "description": "Redis primary node crashed and evicted hot session keys, flooding the origin database.",
+  "reported_at": "2026-01-26T16:22:59Z",
+  "severity": "critical",
+  "services_involved": [
+    "redis-cluster",
+    "product-api",
+    "catalog-db"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-26T16:21:01Z",
+      "service": "checkout-api",
+      "event_type": "metric",
+      "description": "Checkout throughput normal at 180 req/s.",
+      "severity": "info",
+      "source": "prometheus",
+      "metadata": {
+        "rps": 180
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-26T16:21:19Z",
+      "service": "redis-cluster",
+      "event_type": "log",
+      "description": "Redis primary node redis-01 unreachable (ConnectionRefusedError); cluster state FAIL.",
+      "severity": "critical",
+      "source": "redis-sentinel",
+      "metadata": {
+        "node": "redis-01"
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-26T16:21:37Z",
+      "service": "product-api",
+      "event_type": "metric",
+      "description": "Cache hit ratio plunged from 94.5% to 0.0%; origin fallback queries spiked 12x.",
+      "severity": "error",
+      "source": "cache-metrics",
+      "metadata": {
+        "hit_ratio_pct": 0.0
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-26T16:21:55Z",
+      "service": "catalog-db",
+      "event_type": "metric",
+      "description": "Database CPU climbed from 28% to 91% from uncached read stampede.",
+      "severity": "warning",
+      "source": "rds-exporter",
+      "metadata": {
+        "cpu_pct": 91
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-26T16:22:11Z",
+      "service": "product-api",
+      "event_type": "metric",
+      "description": "API P99 latency jumped from 35ms to 4600ms.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p99_ms": 4600
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-26T16:22:29Z",
+      "service": "product-api",
+      "event_type": "alert",
+      "description": "HTTP 500/503 errors crossed 24% threshold.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 24.3
+      }
+    }
+  ]
+}

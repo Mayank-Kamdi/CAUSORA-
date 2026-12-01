@@ -1,0 +1,17 @@
+{
+  "incident_id": "INC-004",
+  "root_cause": "memory_exhaustion",
+  "critical_evidence_ids": [
+    "E001",
+    "E006"
+  ],
+  "supporting_evidence_ids": [
+    "E003",
+    "E004",
+    "E005"
+  ],
+  "contradictory_evidence_ids": [],
+  "expected_abstain": false,
+  "category": "memory_exhaustion",
+  "notes": "Monotonic RSS growth to container limit followed by OOM exit code 137."
+}
