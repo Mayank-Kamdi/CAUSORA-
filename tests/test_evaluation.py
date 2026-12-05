@@ -446,3 +446,110 @@ def test_system_d_abstention_sanitizes_next_steps_dedupes_notes_and_strips_none_
     assert len(res.diagnosis.missing_evidence) == len(set(res.diagnosis.missing_evidence))
     assert len(res.verification.verification_notes) == len(set(res.verification.verification_notes))
 
+
+def test_system_d_accepts_docker_oom_killed_and_exit_137() -> None:
+    """System D accepts memory_exhaustion on real Docker ExitCode=137 / OOMKilled=True & guards False."""
+    docker_oom_timeline = reconstruct_timeline(
+        IncidentInput(
+            incident_id="DOCKER-causora-oom-test-d5becaa2b715",
+            description="Container OOM killed by cgroup limit.",
+            services_involved=["causora-oom-test"],
+            evidence=[
+                EvidenceRecord.model_validate(
+                    {
+                        "id": "E001",
+                        "timestamp": "2026-12-05T11:45:11Z",
+                        "service": "causora-oom-test",
+                        "event_type": EventType.HEALTH_CHECK.value,
+                        "severity": "critical",
+                        "source": "docker:state",
+                        "description": (
+                            "Container 'causora-oom-test' (d5becaa2b715, image=python:3.12-slim) "
+                            "reported status=exited, ExitCode=137, OOMKilled=True, RestartCount=0"
+                        ),
+                        "metadata": {"exit_code": 137, "oom_killed": True},
+                    }
+                )
+            ],
+        )
+    )
+    diag = DiagnosisResult(
+        incident_id="DOCKER-causora-oom-test-d5becaa2b715",
+        system_config="system_c_llm_verified",
+        incident_summary="Container terminated due to cgroup memory limit.",
+        candidate_causes=[
+            CandidateCause(
+                cause=RootCauseCategory.MEMORY_EXHAUSTION,
+                score=9.0,
+                supporting_evidence_ids=["E001"],
+                rationale="ExitCode=137 and OOMKilled=True confirm kernel OOM killer termination.",
+            )
+        ],
+        selected_root_cause=RootCauseCategory.MEMORY_EXHAUSTION,
+        supporting_evidence_ids=["E001"],
+        contradictory_evidence_ids=[],
+        explanation="E001 shows ExitCode=137 and OOMKilled=True.",
+        uncertainty="Low; container kernel state directly confirms OOM kill.",
+        suggested_next_steps=["Inspect heap allocation spikes or raise container memory limit."],
+    )
+    accepted = run_system_d(docker_oom_timeline, precomputed_diagnosis=diag)
+    assert accepted.decision_status == DecisionStatus.ACCEPTED_DIAGNOSIS
+    assert accepted.diagnosis.abstained is False
+    assert accepted.diagnosis.selected_root_cause == RootCauseCategory.MEMORY_EXHAUSTION
+    assert accepted.verification.verification_passed is True
+    assert accepted.verification.evidence_check.direct_evidence_ids == ["E001"]
+    assert accepted.verification.overall_support_score == 1.0
+
+    # Linux oom-killer / SIGKILL log line also verifies cleanly
+    sigkill_tl = reconstruct_timeline(
+        IncidentInput(
+            incident_id="LINUX-OOM-01",
+            description="Kernel killed worker process.",
+            services_involved=["kernel"],
+            evidence=[
+                EvidenceRecord.model_validate(
+                    {
+                        "id": "E001",
+                        "timestamp": "2026-12-05T11:46:00Z",
+                        "service": "kernel",
+                        "event_type": EventType.LOG.value,
+                        "description": "Invoked oom-killer: killed process 4412 with SIGKILL (exit code 137).",
+                    }
+                )
+            ],
+        )
+    )
+    sigkill_res = run_system_d(
+        sigkill_tl,
+        precomputed_diagnosis=diag.model_copy(update={"incident_id": "LINUX-OOM-01"}),
+    )
+    assert sigkill_res.decision_status == DecisionStatus.ACCEPTED_DIAGNOSIS
+    assert sigkill_res.verification.verification_passed is True
+
+    # Negative guard: non-OOM exit with OOMKilled=False must NOT falsely verify as memory_exhaustion
+    non_oom_tl = reconstruct_timeline(
+        IncidentInput(
+            incident_id="DOCKER-NON-OOM",
+            description="Normal exit code 1 failure.",
+            services_involved=["app"],
+            evidence=[
+                EvidenceRecord.model_validate(
+                    {
+                        "id": "E001",
+                        "timestamp": "2026-12-05T11:47:00Z",
+                        "service": "app",
+                        "event_type": EventType.HEALTH_CHECK.value,
+                        "description": "Container 'app' reported status=exited, ExitCode=1, OOMKilled=False",
+                    }
+                )
+            ],
+        )
+    )
+    rejected = run_system_d(
+        non_oom_tl,
+        precomputed_diagnosis=diag.model_copy(update={"incident_id": "DOCKER-NON-OOM"}),
+    )
+    assert rejected.decision_status == DecisionStatus.ABSTAINED_BY_VERIFIER
+    assert rejected.diagnosis.abstained is True
+
+

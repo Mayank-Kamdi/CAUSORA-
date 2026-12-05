@@ -69,7 +69,11 @@ CATEGORY_RULE_SPECS: tuple[CategoryRuleSpec, ...] = (
         category=RootCauseCategory.MEMORY_EXHAUSTION,
         preferred_event_types=frozenset({EventType.METRIC, EventType.LOG}),
         patterns=(
-            _pat("oom_signal", r"\b(outofmemoryerror|memoryerror|oom\s+killer|oomkill|exit\s+code\s+137)\b", 3.5),
+            _pat(
+                "oom_signal",
+                r"\b(outofmemoryerror|memoryerror|oom[-\s]?killer|oom[-\s]?kill(?:ed)?(?!\s*=\s*false\b)|exit[-\s]?code\s*=?\s*137|sigkill)\b",
+                3.5,
+            ),
             _pat("memory_saturation", r"\b(heap\s+(space|occupancy)|rss\s+memory|free\s+host\s+memory|major\s+page\s+faults|virtual\s+memory|memory\s+pressure|gc\s+pause)\b", 2.5),
             _pat("alloc_failure", r"\b(unable\s+to\s+allocate|buffer\s+allocation|cgroup.*memory|memory\s+limit)\b", 2.0),
         ),
