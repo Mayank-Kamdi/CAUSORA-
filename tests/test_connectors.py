@@ -368,7 +368,20 @@ def test_github_actions_step_log_302_redirect_auth_and_fallback(tmp_path: Path) 
 
 
 def test_docker_connector_exit_code_oom_killed_and_daemon_503(tmp_path: Path) -> None:
-    dk_client = DockerLogsClient(client_factory=lambda: _FakeDockerClient(offline=False))
+    from docker.errors import ImageNotFound
+
+    class _DanglingImageContainer(_FakeDockerContainer):
+        @property
+        def image(self) -> Any:
+            raise ImageNotFound("No such image: sha256:dangling")
+
+        @image.setter
+        def image(self, value: Any) -> None:
+            pass
+
+    fake_client = _FakeDockerClient(offline=False)
+    fake_client._container = _DanglingImageContainer()
+    dk_client = DockerLogsClient(client_factory=lambda: fake_client)
     app = create_app(db_path=tmp_path / "docker.db", docker_client=dk_client)
     client = TestClient(app)
 

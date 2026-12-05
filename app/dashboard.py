@@ -38,6 +38,33 @@ PERTURBATION_OPTIONS = [
 ]
 
 
+_CONTRA_EMPTY_SENTINELS = frozenset(
+    {"none", "null", "nil", "n/a", "na", "no contradictions", "none detected", "(none)", "-"}
+)
+
+
+def _dedupe_clean_text_list(items: Any) -> list[str]:
+    """Strip whitespace and deduplicate note strings while preserving order."""
+    if not isinstance(items, list):
+        return []
+    return list(
+        dict.fromkeys(
+            cleaned
+            for item in items
+            if isinstance(item, str) and (cleaned := item.strip())
+        )
+    )
+
+
+def _clean_contradiction_ids(items: Any) -> list[str]:
+    """Filter out sentinel values like 'None' from contradiction ID lists."""
+    return [
+        item
+        for item in _dedupe_clean_text_list(items)
+        if item.lower() not in _CONTRA_EMPTY_SENTINELS
+    ]
+
+
 def format_report_markdown(bundle: dict[str, Any]) -> str:
     """Build a self-contained Markdown investigation report from an API bundle."""
     diag = bundle.get("diagnosis", {})
@@ -109,17 +136,23 @@ def format_report_markdown(bundle: dict[str, Any]) -> str:
 
     lines.extend(["", "## Contradictions Detected"])
     findings = contra.get("findings", [])
+    clean_contra_ids = _clean_contradiction_ids(contra.get("detected_contradiction_ids", []))
     if findings:
         for f in findings:
             lines.append(
                 f"- `{f.get('evidence_id')}` (acknowledged={f.get('acknowledged_by_investigator')}): "
                 f"{f.get('reason')}"
             )
+    elif clean_contra_ids:
+        for cid in clean_contra_ids:
+            lines.append(f"- `{cid}`")
     else:
         lines.append("- None detected.")
 
     lines.extend(["", "## Missing Evidence & Notes"])
-    missing = diag.get("missing_evidence", []) or ver.get("verification_notes", [])
+    missing = _dedupe_clean_text_list(
+        [*(diag.get("missing_evidence") or []), *(ver.get("verification_notes") or [])]
+    )
     if missing:
         for m in missing:
             lines.append(f"- {m}")
@@ -127,8 +160,12 @@ def format_report_markdown(bundle: dict[str, Any]) -> str:
         lines.append("- None flagged.")
 
     lines.extend(["", "## Suggested Next Steps"])
-    for step in diag.get("suggested_next_steps", []):
-        lines.append(f"- {step}")
+    next_steps = _dedupe_clean_text_list(diag.get("suggested_next_steps") or [])
+    if next_steps:
+        for step in next_steps:
+            lines.append(f"- {step}")
+    else:
+        lines.append("- None suggested.")
 
     lines.extend(
         [
@@ -295,18 +332,39 @@ def _render_bundle_summary(bundle: dict[str, Any]) -> None:
         st.markdown("**Uncertainty**")
         st.write(diag["uncertainty"])
         st.markdown("**Cited Supporting IDs**")
-        st.write(diag["supporting_evidence_ids"] or ["(None)"])
+        cited_ids = _clean_contradiction_ids(diag.get("supporting_evidence_ids") or [])
+        if cited_ids:
+            st.write(cited_ids)
+        else:
+            st.caption("None cited")
     with col_b:
         st.markdown("**Verification Flags**")
-        st.write(ver["summary_flags"] or ["None"])
+        flags = _dedupe_clean_text_list(ver.get("summary_flags") or [])
+        if flags:
+            st.write(flags)
+        else:
+            st.caption("None flagged")
         st.markdown("**Detected Contradictions**")
-        st.write(contra["detected_contradiction_ids"] or ["None"])
+        detected_contra = _clean_contradiction_ids(contra.get("detected_contradiction_ids") or [])
+        if detected_contra:
+            st.write(detected_contra)
+        else:
+            st.caption("None detected")
         st.markdown("**Missing / Verification Notes**")
-        notes = diag.get("missing_evidence", []) + ver.get("verification_notes", [])
-        st.write(notes or ["None"])
+        notes = _dedupe_clean_text_list(
+            [*(diag.get("missing_evidence") or []), *(ver.get("verification_notes") or [])]
+        )
+        if notes:
+            st.write(notes)
+        else:
+            st.caption("None flagged")
         st.markdown("**Suggested Next Steps**")
-        for step in diag.get("suggested_next_steps", []):
-            st.write(f"- {step}")
+        next_steps = _dedupe_clean_text_list(diag.get("suggested_next_steps") or [])
+        if next_steps:
+            for step in next_steps:
+                st.write(f"- {step}")
+        else:
+            st.caption("None suggested")
 
     if ev_check.get("assessments"):
         st.markdown("**Citation Classification Breakdown**")
@@ -348,6 +406,7 @@ def _render_upload_tab(api_url: str) -> None:
     uploaded_file = st.file_uploader(
         "Select a .json or .csv incident payload (ground-truth fields are strictly rejected)",
         type=["json", "csv"],
+        max_upload_size=5,
         key="csv_json_uploader",
     )
     if st.button("Validate & Save Upload", disabled=uploaded_file is None, key="btn_upload_csv_json"):
@@ -476,6 +535,7 @@ def _render_loghub_tab(api_url: str) -> None:
     raw_file = st.file_uploader(
         "Upload a real raw .log / .txt file (OpenStack, HDFS, Linux syslog, or server logs; 5 MB max)",
         type=["log", "txt"],
+        max_upload_size=5,
         key="loghub_file_uploader",
     )
     lc1, lc2, lc3 = st.columns(3)

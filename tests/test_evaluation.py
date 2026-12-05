@@ -370,3 +370,79 @@ def test_runner_end_to_end_cache_reuse_and_artifacts(tmp_path: Path) -> None:
     assert second_run.new_llm_calls_executed == 0
     assert second_run.cached_llm_calls_reused == 10
     assert client.call_count == 10
+
+
+def test_system_d_abstention_sanitizes_next_steps_dedupes_notes_and_strips_none_sentinels() -> None:
+    """System D abstention replaces blocked remediation steps, dedupes notes, and strips 'None'."""
+    from src.investigator.llm_client import LLMRawDiagnosisPayload
+
+    raw_llm = LLMRawDiagnosisPayload.model_validate(
+        {
+            "incident_summary": "API errors after config/deploy change.",
+            "candidate_causes": [
+                {
+                    "cause": "deployment_regression",
+                    "score": 4.0,
+                    "supporting_evidence_ids": ["E002", "none"],
+                    "rationale": "Deploy preceded errors.",
+                }
+            ],
+            "selected_root_cause": "deployment_regression",
+            "supporting_evidence_ids": ["E002"],
+            "contradictory_evidence_ids": ["None", "none", "N/A", "no contradictions", ""],
+            "missing_evidence": [
+                "No cited evidence record provides direct mechanism support for 'deployment_regression'.",
+                "Collect runtime heap telemetry.",
+            ],
+            "explanation": "Blaming deploy.",
+            "uncertainty": "Medium.",
+            "suggested_next_steps": [
+                "Revert the deployment immediately.",
+                "Roll back production release v2.4.",
+            ],
+        }
+    )
+    assert raw_llm.contradictory_evidence_ids == []
+    assert raw_llm.candidate_causes[0].supporting_evidence_ids == ["E002"]
+
+    tl = _db_timeline()
+    diag = DiagnosisResult(
+        incident_id=tl.incident_id,
+        system_config="system_c_llm_verified",
+        incident_summary=raw_llm.incident_summary,
+        candidate_causes=[
+            CandidateCause(
+                cause=c.cause,
+                score=c.score,
+                supporting_evidence_ids=c.supporting_evidence_ids,
+                rationale=c.rationale,
+            )
+            for c in raw_llm.candidate_causes
+        ],
+        selected_root_cause=raw_llm.selected_root_cause,
+        supporting_evidence_ids=raw_llm.supporting_evidence_ids,
+        contradictory_evidence_ids=raw_llm.contradictory_evidence_ids,
+        missing_evidence=raw_llm.missing_evidence,
+        explanation=raw_llm.explanation,
+        uncertainty=raw_llm.uncertainty,
+        suggested_next_steps=raw_llm.suggested_next_steps,
+    )
+
+    res = run_system_d(tl, precomputed_diagnosis=diag)
+    assert res.decision_status == DecisionStatus.ABSTAINED_BY_VERIFIER
+    assert res.diagnosis.abstained is True
+    assert res.diagnosis.selected_root_cause == RootCauseCategory.INSUFFICIENT_EVIDENCE
+    assert res.diagnosis.contradictory_evidence_ids == []
+    assert res.verification.contradiction_check.detected_contradiction_ids == []
+
+    # Stale remediation advice must NOT leak into abstained diagnosis
+    joined_steps = " ".join(res.diagnosis.suggested_next_steps)
+    assert "Revert the deployment" not in joined_steps
+    assert "Roll back production" not in joined_steps
+    assert "E003" in joined_steps
+    assert "Evidence Explorer" in joined_steps
+
+    # Merged missing/verification notes must have zero duplicates
+    assert len(res.diagnosis.missing_evidence) == len(set(res.diagnosis.missing_evidence))
+    assert len(res.verification.verification_notes) == len(set(res.verification.verification_notes))
+

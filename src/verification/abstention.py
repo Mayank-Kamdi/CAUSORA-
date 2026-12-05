@@ -12,7 +12,7 @@ from src.investigator.llm_client import OllamaInvestigatorConfig, investigate_wi
 from src.investigator.schemas import DiagnosisResult, RootCauseCategory
 from src.reconstruction.timeline import ReconstructedTimeline
 from src.retrieval.retriever import RetrievalResult, retrieve_evidence
-from src.verification.verifier import VerificationReport, verify_diagnosis
+from src.verification.verifier import VerificationReport, dedupe_clean_notes, verify_diagnosis
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +63,42 @@ class SystemDResult(BaseModel):
     # Heuristic deterministic support reliability score in [0.0, 1.0]; NOT a calibrated probability.
     reliability_score: float = Field(ge=0.0, le=1.0)
     retrieval: RetrievalResult | None = None
+
+
+def _build_abstained_next_steps(
+    verification: VerificationReport,
+    original_cause: RootCauseCategory,
+) -> list[str]:
+    """Generate grounded, non-destructive investigative next steps when System D abstains."""
+    steps: list[str] = []
+    ev = verification.evidence_check
+    contra = verification.contradiction_check
+
+    if ev.uncited_relevant_ids:
+        steps.append(
+            f"Inspect uncited relevant evidence entries {ev.uncited_relevant_ids} in "
+            "Evidence Explorer before taking any remediation action."
+        )
+    if contra.detected_contradiction_ids:
+        steps.append(
+            f"Reconcile contradictory evidence records {contra.detected_contradiction_ids} "
+            "against the incident timeline."
+        )
+    if ev.invalid_cited_ids:
+        steps.append(
+            f"Discard non-existent cited references {ev.invalid_cited_ids} and re-verify source timeline entries."
+        )
+
+    steps.append(
+        f"Collect direct mechanistic logs, configs, or metrics to verify or rule out "
+        f"'{original_cause.value}' (do not execute destructive rollbacks or configuration changes "
+        "until causal evidence is confirmed)."
+    )
+    steps.append(
+        "Review service telemetry and recent runtime state around incident onset, and escalate "
+        "for manual SRE verification if direct mechanistic evidence remains missing."
+    )
+    return dedupe_clean_notes(steps)
 
 
 def apply_abstention(
@@ -157,11 +193,10 @@ def apply_abstention(
             f"Abstained ({decision_status.value}): {reason_summary} "
             f"[support_score={verification.overall_support_score:.3f}]"
         )
-        missing = list(updated.missing_evidence)
-        for item in verification.evidence_check.missing_support_notes:
-            if item not in missing:
-                missing.append(item)
-        updated.missing_evidence = missing
+        updated.missing_evidence = dedupe_clean_notes(
+            [*updated.missing_evidence, *verification.evidence_check.missing_support_notes]
+        )
+        updated.suggested_next_steps = _build_abstained_next_steps(verification, original_cause)
     else:
         updated.abstained = False
         metadata["abstention_reasons"] = []

@@ -37,11 +37,11 @@ class _FakeLLMClient:
                 ],
                 "selected_root_cause": "deployment_regression",
                 "supporting_evidence_ids": ["E005"],
-                "contradictory_evidence_ids": [],
+                "contradictory_evidence_ids": ["None"],
                 "missing_evidence": [],
                 "explanation": "HTTP 500 error spike indicates regression.",
                 "uncertainty": "Limited direct evidence.",
-                "suggested_next_steps": ["Check recent changes."],
+                "suggested_next_steps": ["Revert the deployment immediately."],
             }
         else:
             payload = {
@@ -214,12 +214,15 @@ def test_fastapi_investigate_perturb_compare_and_ollama_error_handling(tmp_path:
     assert d_body["diagnosis"]["abstained"] is True
     assert d_body["diagnosis"]["selected_root_cause"] == "insufficient_evidence"
     assert d_body["decision_status"] == "abstained_by_verifier"
+    assert d_body["diagnosis"]["contradictory_evidence_ids"] == []
+    assert all("Revert the deployment" not in step for step in d_body["diagnosis"]["suggested_next_steps"])
 
     # Persisted investigation retrievable via GET /investigations/{run_id}
     run_id = d_body["run_id"]
     fetched = client.get(f"/investigations/{run_id}")
     assert fetched.status_code == 200
     assert fetched.json()["run_id"] == run_id
+    assert all("Revert the deployment" not in s for s in fetched.json()["diagnosis"]["suggested_next_steps"])
 
     # Perturbation comparison (Baseline A: Complete A vs Insufficient E)
     comp = client.post(
@@ -288,8 +291,8 @@ def test_streamlit_dashboard_imports_and_markdown_formatter() -> None:
                 "explanation": "Abstained.",
                 "uncertainty": "High",
                 "candidate_causes": [],
-                "missing_evidence": [],
-                "suggested_next_steps": ["Check DB logs"],
+                "missing_evidence": ["No direct mechanism support.", "Unique note B"],
+                "suggested_next_steps": ["Inspect Evidence Explorer before remediation."],
                 "processing_time_ms": 10.0,
                 "metadata": {"pre_abstention_root_cause": "deployment_regression"},
             },
@@ -297,10 +300,13 @@ def test_streamlit_dashboard_imports_and_markdown_formatter() -> None:
                 "verification_passed": False,
                 "overall_support_score": 0.25,
                 "evidence_check": {"assessments": []},
-                "contradiction_check": {"findings": []},
-                "verification_notes": [],
+                "contradiction_check": {"detected_contradiction_ids": ["None"], "findings": []},
+                "verification_notes": ["No direct mechanism support."],
             },
         }
     )
     assert "Causora Investigation Report — INC-001" in md
     assert "Pre-Abstention Candidate" in md
+    assert md.count("- No direct mechanism support.") == 1
+    assert "- Unique note B" in md
+    assert "- None detected." in md

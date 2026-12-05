@@ -80,12 +80,18 @@ def _decode_logs_output(raw: Any) -> str:
 def _extract_image_name(container: Any) -> str:
     attrs = getattr(container, "attrs", None) or {}
     cfg_image = attrs.get("Config", {}).get("Image")
-    image_obj = getattr(container, "image", None)
-    tags = getattr(image_obj, "tags", None) or []
-    if tags:
-        return str(tags[0])
     if cfg_image:
         return str(cfg_image)
+    try:
+        image_obj = getattr(container, "image", None)
+        tags = getattr(image_obj, "tags", None) or []
+        if tags:
+            return str(tags[0])
+    except (DockerException, OSError, AttributeError):
+        pass
+    image_id = attrs.get("Image")
+    if image_id:
+        return str(image_id)[:19]
     return "unknown"
 
 

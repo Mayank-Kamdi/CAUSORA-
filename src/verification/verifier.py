@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.investigator.llm_client import OllamaInvestigatorConfig, investigate_with_llm
-from src.investigator.schemas import DiagnosisResult, RootCauseCategory
+from src.investigator.schemas import DiagnosisResult, RootCauseCategory, _dedupe_clean_ids
 from src.reconstruction.timeline import ReconstructedTimeline
 from src.retrieval.retriever import RetrievalResult, retrieve_evidence
 from src.verification.contradiction_checker import (
@@ -54,6 +54,17 @@ class SystemCResult(BaseModel):
     verification: VerificationReport
 
 
+def dedupe_clean_notes(items: Sequence[str]) -> list[str]:
+    """Strip whitespace and deduplicate note strings while preserving insertion order."""
+    return list(
+        dict.fromkeys(
+            cleaned
+            for item in items
+            if isinstance(item, str) and (cleaned := item.strip())
+        )
+    )
+
+
 def verify_diagnosis(
     diagnosis: DiagnosisResult,
     timeline: ReconstructedTimeline,
@@ -61,6 +72,18 @@ def verify_diagnosis(
     """Run deterministic evidence verification and contradiction checking on any DiagnosisResult."""
     evidence_check = check_evidence(diagnosis, timeline)
     contradiction_check = check_contradictions(diagnosis, timeline)
+    contradiction_check.detected_contradiction_ids = _dedupe_clean_ids(
+        contradiction_check.detected_contradiction_ids
+    )
+    contradiction_check.acknowledged_contradiction_ids = _dedupe_clean_ids(
+        contradiction_check.acknowledged_contradiction_ids
+    )
+    contradiction_check.unacknowledged_contradiction_ids = _dedupe_clean_ids(
+        contradiction_check.unacknowledged_contradiction_ids
+    )
+    contradiction_check.cited_as_supporting_contradiction_ids = _dedupe_clean_ids(
+        contradiction_check.cited_as_supporting_contradiction_ids
+    )
 
     # Apply deterministic penalty if investigator missed contradictory records or cited one as supporting.
     overall_score = evidence_check.evidence_support_score
@@ -89,11 +112,13 @@ def verify_diagnosis(
     if evidence_check.consistency_notes:
         flags.append("internal_score_contradiction")
 
-    notes = (
-        list(evidence_check.temporal_issues)
-        + list(evidence_check.missing_support_notes)
-        + list(evidence_check.consistency_notes)
-        + [f.reason for f in contradiction_check.findings]
+    notes = dedupe_clean_notes(
+        [
+            *evidence_check.temporal_issues,
+            *evidence_check.missing_support_notes,
+            *evidence_check.consistency_notes,
+            *[f.reason for f in contradiction_check.findings],
+        ]
     )
 
     verification_passed = (

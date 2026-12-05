@@ -25,8 +25,24 @@ class RootCauseCategory(str, Enum):
     INSUFFICIENT_EVIDENCE = "insufficient_evidence"
 
 
+_NON_EVIDENCE_ID_SENTINELS = frozenset(
+    {
+        "none",
+        "null",
+        "nil",
+        "n/a",
+        "na",
+        "no contradictions",
+        "none detected",
+        "(none)",
+        "unknown",
+        "-",
+    }
+)
+
+
 def _dedupe_clean_ids(values: Any) -> list[str]:
-    """Strip whitespace and deduplicate evidence ID lists while preserving order."""
+    """Strip whitespace, drop non-ID sentinels (e.g. 'None'), and deduplicate preserving order."""
     if values is None:
         return []
     if not isinstance(values, list):
@@ -37,7 +53,9 @@ def _dedupe_clean_ids(values: Any) -> list[str]:
         if not isinstance(item, str):
             raise ValueError("Evidence ID must be a string")
         token = item.strip()
-        if token and token not in seen:
+        if not token or token.lower() in _NON_EVIDENCE_ID_SENTINELS:
+            continue
+        if token not in seen:
             seen.add(token)
             cleaned.append(token)
     return cleaned
