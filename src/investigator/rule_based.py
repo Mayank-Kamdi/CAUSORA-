@@ -71,11 +71,11 @@ CATEGORY_RULE_SPECS: tuple[CategoryRuleSpec, ...] = (
         patterns=(
             _pat(
                 "oom_signal",
-                r"\b(outofmemoryerror|memoryerror|oom[-\s]?killer|oom[-\s]?kill(?:ed)?(?!\s*=\s*false\b)|exit[-\s]?code\s*=?\s*137|sigkill)\b",
+                r"\b(outofmemoryerror|memoryerror|gc\s+overhead\s+limit\s+exceeded|cannot\s+allocate\s+memory|oom[-\s]?killer|oom[-\s]?kill(?:ed)?(?!\s*=\s*false\b)|exit[-\s]?code\s*=?\s*137|sigkill)\b",
                 3.5,
             ),
-            _pat("memory_saturation", r"\b(heap\s+(space|occupancy)|rss\s+memory|free\s+host\s+memory|major\s+page\s+faults|virtual\s+memory|memory\s+pressure|gc\s+pause)\b", 2.5),
-            _pat("alloc_failure", r"\b(unable\s+to\s+allocate|buffer\s+allocation|cgroup.*memory|memory\s+limit)\b", 2.0),
+            _pat("memory_saturation", r"\b(heap\s+(space|occupancy)|direct\s+buffer\s+memory|native\s+memory\s+exhausted|rss\s+memory|free\s+host\s+memory|major\s+page\s+faults|virtual\s+memory|memory\s+pressure|gc\s+pause)\b", 2.5),
+            _pat("alloc_failure", r"\b(unable\s+to\s+allocate|failed\s+to\s+allocate\s+memory|buffer\s+allocation|cgroup.*memory|memory\s+limit)\b", 2.0),
         ),
         next_steps=(
             "Capture heap/memory profile to identify unbounded buffers or object leaks.",
@@ -99,8 +99,8 @@ CATEGORY_RULE_SPECS: tuple[CategoryRuleSpec, ...] = (
         category=RootCauseCategory.NETWORK_CONNECTIVITY_FAILURE,
         preferred_event_types=frozenset({EventType.NETWORK, EventType.CONFIG_CHANGE, EventType.LOG}),
         patterns=(
-            _pat("packet_or_tcp_drop", r"\b(packet\s+loss|tcp\s+retransmit|tcp\s+syn\s+timeout|ehostunreach|network\s+unreachable|econnrefused|connectionreseterror)\b", 3.0),
-            _pat("dns_resolution_failure", r"\b(servfail|nxdomain|name\s+resolution|gaierror|dns\s+lookup)\b", 3.0),
+            _pat("packet_or_tcp_drop", r"\b(packet\s+loss|tcp\s+retransmit|tcp\s+syn\s+timeout|ehostunreach|network\s+unreachable|econnrefused|connectionreseterror|connectexception|socketexception|ioexception[^\n]{0,60}connection\s+reset(?:\s+by\s+peer)?|connection\s+refused|broken\s+pipe|no\s+route\s+to\s+host)\b", 3.0),
+            _pat("dns_resolution_failure", r"\b(servfail|nxdomain|name\s+resolution|gaierror|dns\s+lookup|unknownhostexception)\b", 3.0),
             _pat("firewall_acl_block", r"\b(nacl|firewall|security\s+group|deny\s+tcp|socket\s+writes\s+dropped|brokers\s+reachable)\b", 2.5),
         ),
         next_steps=(
@@ -114,6 +114,7 @@ CATEGORY_RULE_SPECS: tuple[CategoryRuleSpec, ...] = (
         patterns=(
             _pat("code_rollout", r"\b(rolled\s+out|deployed|promoted|canary|image\s+tag|release\s+v\d+)\b", 2.0),
             _pat("code_defect_post_deploy", r"\b(unhandled\s+typeerror|nullpointer|undefinedcolumn|does\s+not\s+exist|n\+1|sequential\s+select\s+queries|serializer)\b", 3.0),
+            _pat("ci_test_or_import_failure", r"\b(modulenotfounderror|importerror|assertionerror)\b|\bFAILED\s+\S+::\S+|=+\s*[1-9]\d*\s+failed\b|\b[1-9]\d*\s+failed,\s+\d+\s+passed\b", 3.0),
             _pat("deploy_regression_hint", r"\b(immediately\s+post-?rollout|introduced\s+in\s+v\d+|after\s+v\d+|commit\s+[0-9a-f]{6,})\b", 2.0),
         ),
         next_steps=(
@@ -137,7 +138,7 @@ CATEGORY_RULE_SPECS: tuple[CategoryRuleSpec, ...] = (
         category=RootCauseCategory.DISK_CAPACITY_EXHAUSTION,
         preferred_event_types=frozenset({EventType.METRIC, EventType.LOG}),
         patterns=(
-            _pat("disk_enospc", r"\b(no\s+space\s+left\s+on\s+device|enospc|errno\s+28|wal|log\s+segment\s+append)\b", 3.5),
+            _pat("disk_enospc", r"\b(no\s+space\s+left\s+on\s+device|enospc|errno\s+28|diskerrorexception|diskcheckexception|ioexception[^\n]{0,80}(?:no\s+space|enospc|disk|volume|storage|filesystem\s+is\s+full|read-?only\s+file\s+system)|wal|log\s+segment\s+append)\b", 3.5),
             _pat("disk_or_inode_full", r"\b(100\.0%\s+used|0\s+bytes\s+available|inode\s+utilization.*100|disk\s+usage.*100)\b", 3.0),
         ),
         next_steps=(
@@ -149,7 +150,7 @@ CATEGORY_RULE_SPECS: tuple[CategoryRuleSpec, ...] = (
         category=RootCauseCategory.SERVICE_DEPENDENCY_TIMEOUT,
         preferred_event_types=frozenset({EventType.TRACE, EventType.LOG, EventType.METRIC}),
         patterns=(
-            _pat("upstream_timeout", r"\b(deadline_exceeded|readtimeouterror|upstream\s+stall|partner\s+dependency|external\s+.*timed\s+out|calling\s+upstream)\b", 3.0),
+            _pat("upstream_timeout", r"\b(deadline_exceeded|readtimeouterror|sockettimeoutexception|connecttimeoutexception|leaseexpiredexception|lease\s+expired|read\s+timed\s+out|rpc\s+timeout|upstream\s+stall|partner\s+dependency|external\s+.*timed\s+out|calling\s+upstream)\b", 3.0),
             _pat("dependency_latency_cb", r"\b(circuit\s+breaker\s+open|outbound\s+https|stalled\s+\d+(\.\d+)?s|dependency\s+response)\b", 2.5),
         ),
         next_steps=(
@@ -161,7 +162,7 @@ CATEGORY_RULE_SPECS: tuple[CategoryRuleSpec, ...] = (
         category=RootCauseCategory.AUTH_PERMISSION_MISCONFIGURATION,
         preferred_event_types=frozenset({EventType.CONFIG_CHANGE, EventType.LOG}),
         patterns=(
-            _pat("auth_rejection", r"\b(401\s+unauthorized|403\s+forbidden|accessdenied|is\s+not\s+authorized|password\s+authentication\s+failed|28p01|signature\s+verification\s+failed)\b", 3.0),
+            _pat("auth_rejection", r"\b(401\s+unauthorized|403\s+forbidden|http\s*(?:401|403)|status(?:\s+code)?\s*(?::|=)\s*(?:401|403)|(?:token|jwt|oauth|credentials?)\s+(?:has\s+)?expired|expired\s+(?:token|jwt|pat|credentials?)|invalid\s+token|bad\s+credentials|resource\s+not\s+accessible\s+by\s+integration|permission\s+denied|eacces|accessdenied|is\s+not\s+authorized|password\s+authentication\s+failed|28p01|signature\s+verification\s+failed)\b", 3.0),
             _pat("auth_rotation_policy", r"\b(jwt|jwks|iam\s+role|rotated\s+secret|signing\s+key|unknown\s+key\s+id|stale\s+credentials)\b", 2.5),
         ),
         next_steps=(

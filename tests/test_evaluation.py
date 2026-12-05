@@ -18,6 +18,7 @@ from src.evaluation.metrics import (
 )
 from src.evaluation.runner import ExperimentConfig, run_evaluation_experiment
 from src.ingestion.schemas import EventType, EvidenceRecord, GroundTruthRecord, IncidentInput
+from src.investigator.rule_based import investigate_with_rules
 from src.investigator.schemas import (
     CandidateCause,
     DiagnosisResult,
@@ -551,5 +552,228 @@ def test_system_d_accepts_docker_oom_killed_and_exit_137() -> None:
     )
     assert rejected.decision_status == DecisionStatus.ABSTAINED_BY_VERIFIER
     assert rejected.diagnosis.abstained is True
+
+
+def _single_event_diagnosis_check(
+    incident_id: str,
+    category: RootCauseCategory,
+    description: str,
+    *,
+    service: str = "worker",
+    event_type: EventType = EventType.LOG,
+) -> EvaluationRun:
+    """Helper to run System D against a realistic single-line production or CI event."""
+    tl = reconstruct_timeline(
+        IncidentInput(
+            incident_id=incident_id,
+            description=f"Investigate {incident_id}",
+            services_involved=[service],
+            evidence=[
+                EvidenceRecord.model_validate(
+                    {
+                        "id": "E001",
+                        "timestamp": "2026-12-06T00:00:00Z",
+                        "service": service,
+                        "event_type": event_type.value,
+                        "severity": "error",
+                        "source": "live-test",
+                        "description": description,
+                    }
+                )
+            ],
+        )
+    )
+    diag = DiagnosisResult(
+        incident_id=incident_id,
+        system_config="system_c_llm_verified",
+        incident_summary=f"Observed signal in {service}.",
+        candidate_causes=[
+            CandidateCause(
+                cause=category,
+                score=8.5,
+                supporting_evidence_ids=["E001"],
+                rationale=f"E001 directly shows {category.value} mechanism.",
+            )
+        ],
+        selected_root_cause=category,
+        supporting_evidence_ids=["E001"],
+        contradictory_evidence_ids=[],
+        explanation=f"E001 indicates {category.value}.",
+        uncertainty="Low; direct error signature recorded in timeline.",
+        suggested_next_steps=["Inspect failing service configuration and error trace in E001."],
+    )
+    return run_system_d(tl, precomputed_diagnosis=diag)
+
+
+def test_system_d_accepts_real_loghub_distributed_system_signals() -> None:
+    """System D verifies grounded diagnoses on realistic Loghub / Hadoop / HDFS error traces."""
+    cases = [
+        (
+            "LOGHUB-OOM",
+            RootCauseCategory.MEMORY_EXHAUSTION,
+            "FATAL org.apache.hadoop.mapred.Child: java.lang.OutOfMemoryError: Java heap space",
+        ),
+        (
+            "LOGHUB-GC-OOM",
+            RootCauseCategory.MEMORY_EXHAUSTION,
+            "ERROR org.apache.hadoop.mapred.TaskTracker: Error: GC overhead limit exceeded",
+        ),
+        (
+            "LOGHUB-NET",
+            RootCauseCategory.NETWORK_CONNECTIVITY_FAILURE,
+            "WARN dfs.DataNode$DataXceiver: java.net.ConnectException: Connection refused to /10.10.34.11:50010",
+        ),
+        (
+            "LOGHUB-TIMEOUT",
+            RootCauseCategory.SERVICE_DEPENDENCY_TIMEOUT,
+            "WARN org.apache.hadoop.ipc.Client: java.net.SocketTimeoutException: 60000 millis timeout",
+        ),
+        (
+            "LOGHUB-LEASE",
+            RootCauseCategory.SERVICE_DEPENDENCY_TIMEOUT,
+            "WARN namenode.FSNamesystem: LeaseExpiredException: Lease expired on /user/root/tmp",
+        ),
+        (
+            "LOGHUB-DISK",
+            RootCauseCategory.DISK_CAPACITY_EXHAUSTION,
+            "ERROR datanode.DataNode: org.apache.hadoop.util.DiskChecker$DiskErrorException: No space left on device",
+        ),
+    ]
+    for incident_id, category, description in cases:
+        res = _single_event_diagnosis_check(incident_id, category, description)
+        assert res.decision_status == DecisionStatus.ACCEPTED_DIAGNOSIS, f"{incident_id} failed"
+        assert res.diagnosis.abstained is False
+        assert res.diagnosis.selected_root_cause == category
+        assert res.verification.verification_passed is True
+
+
+def test_system_d_accepts_real_ci_and_auth_signals() -> None:
+    """System D accepts concrete GitHub Actions build/test failures and auth rejections."""
+    cases = [
+        (
+            "CI-IMPORT",
+            RootCauseCategory.DEPLOYMENT_REGRESSION,
+            "[ERROR] ModuleNotFoundError: No module named 'pydantic_settings'",
+        ),
+        (
+            "CI-PYTEST",
+            RootCauseCategory.DEPLOYMENT_REGRESSION,
+            "[ERROR] FAILED tests/test_api.py::test_health - AssertionError: === 2 failed, 14 passed in 0.42s ===",
+        ),
+        (
+            "CI-AUTH-403",
+            RootCauseCategory.AUTH_PERMISSION_MISCONFIGURATION,
+            "[ERROR] GitHub API returned HTTP 403: Resource not accessible by integration (expired token)",
+        ),
+        (
+            "CI-AUTH-401",
+            RootCauseCategory.AUTH_PERMISSION_MISCONFIGURATION,
+            "HTTP 401 Unauthorized: Bad credentials while polling workflow run logs",
+        ),
+    ]
+    for incident_id, category, description in cases:
+        res = _single_event_diagnosis_check(incident_id, category, description)
+        assert res.decision_status == DecisionStatus.ACCEPTED_DIAGNOSIS, f"{incident_id} failed"
+        assert res.diagnosis.abstained is False
+        assert res.verification.verification_passed is True
+
+
+def test_system_d_abstains_on_symptom_only_ci_and_healthy_loghub_lines() -> None:
+    """System D must still abstain on symptom-only CI banners, 0-failed summaries, and healthy logs."""
+    # Bare CI exit banner has no concrete failure mechanism -> MUST abstain
+    bare_ci = _single_event_diagnosis_check(
+        "CI-SYMPTOM-ONLY",
+        RootCauseCategory.DEPLOYMENT_REGRESSION,
+        "[ERROR] Process completed with exit code 1.",
+    )
+    assert bare_ci.decision_status == DecisionStatus.ABSTAINED_BY_VERIFIER
+    assert bare_ci.diagnosis.abstained is True
+
+    # Two separate bare [ERROR] / ##[error] banners must NOT accumulate in Baseline A or System D
+    two_bare_errors_tl = reconstruct_timeline(
+        IncidentInput(
+            incident_id="CI-TWO-BARE-ERRORS",
+            description="CI workflow failed with generic error banners.",
+            services_involved=["github-actions"],
+            evidence=[
+                EvidenceRecord.model_validate(
+                    {
+                        "id": "E001",
+                        "timestamp": "2026-12-06T00:00:00Z",
+                        "service": "github-actions",
+                        "event_type": EventType.LOG.value,
+                        "severity": "error",
+                        "source": "github-actions",
+                        "description": "[ERROR] Step check-build exited with code 1.",
+                    }
+                ),
+                EvidenceRecord.model_validate(
+                    {
+                        "id": "E002",
+                        "timestamp": "2026-12-06T00:00:02Z",
+                        "service": "github-actions",
+                        "event_type": EventType.LOG.value,
+                        "severity": "error",
+                        "source": "github-actions",
+                        "description": "##[error]Process completed with exit code 1.",
+                    }
+                ),
+            ],
+        )
+    )
+    baseline_bare = investigate_with_rules(two_bare_errors_tl)
+    assert baseline_bare.selected_root_cause == RootCauseCategory.UNKNOWN
+
+    bare_multi_diag = DiagnosisResult(
+        incident_id="CI-TWO-BARE-ERRORS",
+        system_config="system_c_llm_verified",
+        incident_summary="Workflow failed across two [ERROR] lines.",
+        candidate_causes=[
+            CandidateCause(
+                cause=RootCauseCategory.DEPLOYMENT_REGRESSION,
+                score=6.0,
+                supporting_evidence_ids=["E001", "E002"],
+                rationale="Two generic error banners occurred.",
+            )
+        ],
+        selected_root_cause=RootCauseCategory.DEPLOYMENT_REGRESSION,
+        supporting_evidence_ids=["E001", "E002"],
+        contradictory_evidence_ids=[],
+        explanation="Two [ERROR] lines observed.",
+        uncertainty="High.",
+        suggested_next_steps=["Inspect raw logs."],
+    )
+    bare_multi_sys_d = run_system_d(two_bare_errors_tl, precomputed_diagnosis=bare_multi_diag)
+    assert bare_multi_sys_d.decision_status == DecisionStatus.ABSTAINED_BY_VERIFIER
+    assert bare_multi_sys_d.diagnosis.abstained is True
+    assert bare_multi_sys_d.verification.evidence_check.direct_evidence_ids == []
+
+    # Negative guard: "0 failed, 18 passed" must NOT trigger ci_test_or_import_failure
+    healthy_pytest = _single_event_diagnosis_check(
+        "CI-ZERO-FAILED",
+        RootCauseCategory.DEPLOYMENT_REGRESSION,
+        "=== 0 failed, 18 passed in 0.50s ===",
+    )
+    assert healthy_pytest.decision_status == DecisionStatus.ABSTAINED_BY_VERIFIER
+    assert healthy_pytest.diagnosis.abstained is True
+
+    # Scoping guard: network IOException (Broken pipe) must NOT verify as disk_capacity_exhaustion
+    net_io = _single_event_diagnosis_check(
+        "LOGHUB-BROKEN-PIPE-AS-DISK",
+        RootCauseCategory.DISK_CAPACITY_EXHAUSTION,
+        "WARN dfs.DataNode: Received block blk_123 exception java.io.IOException: Broken pipe",
+    )
+    assert net_io.decision_status == DecisionStatus.ABSTAINED_BY_VERIFIER
+    assert net_io.diagnosis.abstained is True
+
+    # Noisy healthy HDFS INFO line must abstain
+    healthy_hdfs = _single_event_diagnosis_check(
+        "LOGHUB-INFO-ONLY",
+        RootCauseCategory.MEMORY_EXHAUSTION,
+        "INFO dfs.DataNode$PacketResponder: Received block blk_-1608999687919862906 of size 67108864",
+    )
+    assert healthy_hdfs.decision_status == DecisionStatus.ABSTAINED_BY_VERIFIER
+    assert healthy_hdfs.diagnosis.abstained is True
+
 
 
