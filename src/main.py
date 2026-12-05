@@ -193,10 +193,12 @@ def _execute_pipeline_for_incident(
 ) -> InvestigationReportBundle:
     """Run Timeline -> Retrieval -> Selected System -> Verification -> Optional Abstention."""
     timeline = reconstruct_timeline(incident)
+    is_live_connector = incident.incident_id.startswith(("LOGHUB-", "GH-", "DOCKER-"))
     retrieval = retrieve_evidence(
         timeline,
         incident_description=incident.description,
         top_k=top_k,
+        prioritize_severity=is_live_connector,
     )
     retrieved_entries = retrieval.to_timeline_entries(chronological=True)
 

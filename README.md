@@ -26,7 +26,7 @@ Raw Logs / GitHub Actions / Docker / JSON & CSV
                     ▼
    1. Ingestion & Normalization (src/ingestion, src/connectors)
       - Strict schema checks & ground-truth isolation (zero label leakage)
-      - Drain3 log template mining & bounded chronological event windows
+      - Severity-prioritized Drain3 windowing & chronological E001..E00N ordering
                     │
                     ▼
    2. Timeline Reconstruction & Perturbation (src/reconstruction, src/perturbation)
@@ -51,8 +51,8 @@ Raw Logs / GitHub Actions / Docker / JSON & CSV
 
 Key repository modules:
 - **`src/ingestion/`** & **`src/reconstruction/`**: Strictly strips forbidden ground-truth fields before inference and constructs chronological `E00x` timelines.
-- **`src/connectors/`**: Live adapters for **GitHub Actions** workflow runs/logs, local **Docker** containers (including `OOMKilled=True` and `ExitCode=137` container state inspection), and **Raw `.log` / Loghub** uploads compressed via **Drain3** (`max_events` bounded, `5 MB` max upload).
-- **`src/investigator/`**: Local Ollama structured-JSON client (`qwen2.5:3b` default) and deterministic rule engine (`src/investigator/rule_based.py`) supporting synthetic, container OOM, Loghub/Hadoop/HDFS (`OutOfMemoryError`, `ConnectException`, `SocketTimeoutException`, `DiskErrorException`), and CI failure patterns with false-positive negative guards.
+- **`src/connectors/`**: Live adapters for **GitHub Actions** workflow runs/logs, local **Docker** containers (including `OOMKilled=True` and `ExitCode=137` container state inspection), and **Raw `.log` / Loghub** uploads compressed via **Drain3** with severity-prioritized, chronologically ordered event windowing (`max_events` bounded, `5 MB` max upload).
+- **`src/retrieval/`** & **`src/investigator/`**: Hybrid keyword + TF-IDF retriever (with severity-aware ranking for live connector streams), local Ollama structured-JSON client (`qwen2.5:3b` default), and deterministic rule engine (`src/investigator/rule_based.py`) supporting synthetic, container OOM, Loghub/Hadoop/HDFS (`OutOfMemoryError`, `NoRouteToHostException`, `ConnectException`, `SocketTimeoutException`, `DiskErrorException`), and CI failure patterns with false-positive negative guards.
 - **`src/verification/`**: Evidence classification (`DIRECT_EVIDENCE`, `SUPPORTING_EVIDENCE`, `SYMPTOM_ONLY`, `UNRELATED`, `INVALID_ID`), contradiction detection, weighted support scoring, and System D abstention sanitization.
 - **`src/evaluation/`**: Checkpointed 4-way comparative evaluation engine across `150` perturbed incident views.
 
@@ -69,12 +69,40 @@ Evaluated across `30` synthetic incidents × `5` perturbation conditions (`Compl
 | **System C** (LLM + Verifier) | 149/150 | 79.8% | 63.8% | 65.5% | 49.7% | 2.7% | **89.7%** (26/29) | 67.1% | 4,553.8 ms |
 | **System D** (LLM + Verifier + Abstention) | 149/150 | 42.0% | 53.7% | **100.0%** (50/50) | **0.0%** | 66.4% | **89.7%** (26/29) | 62.0% | 4,553.8 ms |
 
-Key empirical takeaways:
+Key empirical takeaways (offline controlled Phase 8 synthetic benchmark):
 - **Zero Unsupported Claims in Production Gate:** System D eliminates unsupported causal claims (`49.7% → 0.0%`) and achieves **`100.0%` selective accuracy** (`50/50`) across all answered predictions.
 - **Safe Handling of Missing Evidence (Condition E):** On `30/30` insufficient-evidence cases, Baseline B and System C guessed root causes `100%` of the time (`0.0%` accuracy), whereas System D abstained on **`30/30` (`100.0%`)**.
-- **Real Loghub End-to-End Verification (`qwen2.5:3b`):**
-  - **`Hadoop_2k.log` (`2,000` raw lines):** Drain3 mined `67` unique templates into `60` bounded events (`980` repetitive INFO lines collapsed, `0` leaked ground-truth fields). System D rejected an unsupported `service_dependency_timeout` guess and abstained safely (`abstained_by_verifier`, support `0.200`).
-  - **`HDFS_2k.log` (`2,000` raw lines):** Drain3 compressed `2,000` block-transfer INFO lines into `16` templates / `18` final events (`1,905` repeats collapsed, `0` leaked ground-truth fields), and System D abstained (`abstained_by_llm`, support `0.000`).
+
+---
+
+## Phase 12 Real-World Verification Matrix (Live Ollama `qwen2.5:3b`)
+
+Separately from the 150-view offline synthetic benchmark above, live end-to-end runs via `POST /connectors/loghub/ingest` (`max_events=60`) and `POST /investigate` (`system_d_llm_verified_abstain`, `qwen2.5:3b`) verified both **positive real-world recall** (`accepted_diagnosis`) and **hallucination blocking / safe abstention** (`abstained=True`):
+
+| Case | Input Summary | Incident & Run ID | Decision Status | Selected Root Cause | Support Score | Cited Direct IDs |
+|---|---|---|---|---|---:|---|
+| **Hadoop (`Hadoop_2k.log`)** | 2,000 lines → 88 templates → 60 events (`FATAL NoRouteToHostException`) | `LOGHUB-GENERIC-9ecaeb807d` / `RUN-ba70c61b6781` | `accepted_diagnosis` | `network_connectivity_failure` | **0.850** | `['E015', 'E016', 'E022']` |
+| **CI Pytest Regression** | `Deployed v1.4.2` + `FAILED ... AssertionError` + `2 failed, 14 passed` | `LOGHUB-GENERIC-74f8ca1727` / `RUN-bf5451ca4a36` | `accepted_diagnosis` | `deployment_regression` | **0.650** | `['E001']` |
+| **CI Auth Rejection** | `HTTP 403 Forbidden: Resource not accessible by integration (Bad credentials)` | `LOGHUB-GENERIC-53ea4a5ada` / `RUN-ca786fdff9c5` | `accepted_diagnosis` | `auth_permission_misconfiguration` | **1.000** | `['E003']` |
+| **Zookeeper (`Zookeeper_2k.log`)** | 2,000 lines → 35 templates → 60 events (`Unexpected exception` w/o root cause) | `LOGHUB-GENERIC-e40e0af5ef` / `RUN-f27888f75c5c` | `abstained_by_llm` | `insufficient_evidence` | 0.000 | `[]` |
+| **HDFS (`HDFS_2k.log`)** | 2,000 lines → 16 templates → 18 events (`1,905` INFO repeats collapsed) | `LOGHUB-HDFS-7c96700098` / `RUN-e8643c510959` | `abstained_by_verifier` | `insufficient_evidence` | 0.200 | `[]` |
+| **Symptom-Only CI Exit** | `[ERROR] Step check-build exited with code 1.` + bare `exit code 1` | `LOGHUB-GENERIC-0192200fb9` / `RUN-90b60ea29738` | `abstained_by_verifier` | `insufficient_evidence` | 0.200 | `[]` |
+
+---
+
+## 1-Command Quick Demo
+
+Run a deterministic offline side-by-side demonstration (zero network or Ollama setup required):
+
+```powershell
+python scripts/demo.py
+```
+
+Or run the same two scenarios live against local Ollama (`qwen2.5:3b`):
+
+```powershell
+python scripts/demo.py --live-ollama
+```
 
 ---
 

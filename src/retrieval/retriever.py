@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
+from src.ingestion.schemas import EventType, SeverityLevel
 from src.reconstruction.timeline import ReconstructedTimeline, TimelineEntry
 
 logger = logging.getLogger(__name__)
@@ -122,6 +123,17 @@ def _compute_tfidf_scores(
     return clamped, None
 
 
+def _severity_priority(entry: TimelineEntry) -> int:
+    """Rank higher-severity failures ahead of noise for live-log retrieval."""
+    if entry.severity in {SeverityLevel.CRITICAL, SeverityLevel.HIGH}:
+        return 3
+    if entry.severity == SeverityLevel.ERROR or entry.event_type == EventType.TRACE:
+        return 2
+    if entry.severity == SeverityLevel.WARNING:
+        return 1
+    return 0
+
+
 def retrieve_evidence(
     timeline: ReconstructedTimeline,
     query: str | None = None,
@@ -130,6 +142,7 @@ def retrieve_evidence(
     incident_description: str | None = None,
     keyword_weight: float = DEFAULT_KEYWORD_WEIGHT,
     tfidf_weight: float = DEFAULT_TFIDF_WEIGHT,
+    prioritize_severity: bool = False,
 ) -> RetrievalResult:
     """Rank timeline entries using hybrid keyword overlap and TF-IDF cosine similarity."""
     t0 = time.perf_counter()
@@ -190,9 +203,16 @@ def retrieve_evidence(
     if query_tokens and all(row[3] == 0.0 for row in scored_rows):
         warnings.append("No lexical or TF-IDF overlap between query and timeline evidence.")
 
-    # Deterministic tie-breaking: score desc, tfidf desc, keyword desc, timeline position asc, id asc.
+    # Deterministic tie-breaking: optional severity tier desc, score desc, tfidf desc, keyword desc, position asc, id asc.
     scored_rows.sort(
-        key=lambda row: (-row[3], -row[2], -row[1], row[0].position, row[0].id)
+        key=lambda row: (
+            -_severity_priority(row[0]) if prioritize_severity else 0,
+            -row[3],
+            -row[2],
+            -row[1],
+            row[0].position,
+            row[0].id,
+        )
     )
 
     if top_k is not None:

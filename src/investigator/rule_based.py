@@ -99,7 +99,7 @@ CATEGORY_RULE_SPECS: tuple[CategoryRuleSpec, ...] = (
         category=RootCauseCategory.NETWORK_CONNECTIVITY_FAILURE,
         preferred_event_types=frozenset({EventType.NETWORK, EventType.CONFIG_CHANGE, EventType.LOG}),
         patterns=(
-            _pat("packet_or_tcp_drop", r"\b(packet\s+loss|tcp\s+retransmit|tcp\s+syn\s+timeout|ehostunreach|network\s+unreachable|econnrefused|connectionreseterror|connectexception|socketexception|ioexception[^\n]{0,60}connection\s+reset(?:\s+by\s+peer)?|connection\s+refused|broken\s+pipe|no\s+route\s+to\s+host)\b", 3.0),
+            _pat("packet_or_tcp_drop", r"\b(packet\s+loss|tcp\s+retransmit|tcp\s+syn\s+timeout|ehostunreach|network\s+unreachable|econnrefused|connectionreseterror|connectexception|socketexception|noroutetohostexception|ioexception[^\n]{0,60}connection\s+reset(?:\s+by\s+peer)?|connection\s+refused|broken\s+pipe|no\s+route\s+to\s+host)\b", 3.0),
             _pat("dns_resolution_failure", r"\b(servfail|nxdomain|name\s+resolution|gaierror|dns\s+lookup|unknownhostexception)\b", 3.0),
             _pat("firewall_acl_block", r"\b(nacl|firewall|security\s+group|deny\s+tcp|socket\s+writes\s+dropped|brokers\s+reachable)\b", 2.5),
         ),

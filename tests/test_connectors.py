@@ -561,6 +561,75 @@ def test_causora_settings_from_env_and_symptom_only_system_d_abstention(
     assert bundle["decision_status"] == "abstained_by_verifier"
 
 
+def test_severity_prioritized_bounding_retains_deep_failure_in_chronological_order(
+    tmp_path: Path,
+) -> None:
+    """Deep line-1500 FATAL failures are never evicted by earlier INFO/WARN noise under max_events=60."""
+    from src.reconstruction.timeline import reconstruct_timeline
+    from src.retrieval.retriever import retrieve_evidence
+
+    alpha_vocab = [
+        f"mod{a}{b}{c}" for a in "abcdefghij" for b in "klmno" for c in "pqrst"
+    ]
+    lines: list[str] = []
+    # Mix >80 distinct Drain3 templates (varying token counts + pure-alpha vocabulary) and repeated
+    # early WARN/ERROR lines across 2,000 lines so FIFO capping at 60 would evict line 1,500.
+    for i in range(1, 2001):
+        sec = (i - 1) % 60
+        minute = ((i - 1) // 60) % 60
+        ts = f"2026-12-06 01:{minute:02d}:{sec:02d},{i % 1000:03d}"
+        if i == 1500:
+            lines.append(
+                f"{ts} FATAL [worker-main] java.lang.OutOfMemoryError: Java heap space exhausted at batch {i}"
+            )
+        elif i in {20, 45, 80, 110, 140}:
+            lines.append(f"{ts} ERROR [rm-client] ERROR IN CONTACTING RM attempt={i}")
+        elif i <= 160:
+            # Interleaved distinct pure-alpha WARN templates of varying token length (never merged)
+            base_idx = i * 3
+            extra = " ".join(alpha_vocab[(base_idx + k) % len(alpha_vocab)] for k in range(2 + (i % 10)))
+            lines.append(f"{ts} WARN {alpha_vocab[i]} {extra} retry notice")
+        elif i % 25 == 0:
+            lines.append(f"{ts} WARN [lease-renewer] Failed to renew lease id={i}")
+        else:
+            w = alpha_vocab[i % 40]
+            lines.append(f"{ts} INFO [worker] {w} processed batch event cleanly")
+
+    app = create_app(db_path=tmp_path / "deep_fail.db")
+    client = TestClient(app)
+    resp = client.post(
+        "/connectors/loghub/ingest",
+        files={"file": ("deep_fail.log", "\n".join(lines).encode("utf-8"), "text/plain")},
+        data={"log_format": "auto", "max_events": "60"},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["normalization_stats"]["parsed_line_count"] == 2000
+    assert body["normalization_stats"]["final_event_count"] == 60
+
+    inc = IncidentInput.model_validate(body["incident"])
+    oom_events = [ev for ev in inc.evidence if "OutOfMemoryError" in ev.description]
+    assert len(oom_events) == 1
+    assert oom_events[0].severity == SeverityLevel.CRITICAL
+    assert oom_events[0].metadata["line_numbers"] == [1500]
+
+    # Chronological ordering must remain strictly non-decreasing across E001..E060
+    timestamps = [ev.timestamp for ev in inc.evidence]
+    assert timestamps == sorted(timestamps)
+    early_err = next(ev for ev in inc.evidence if "ERROR IN CONTACTING RM" in ev.description)
+    assert early_err.timestamp < oom_events[0].timestamp
+
+    # Severity-prioritized retrieval surfaces the deep CRITICAL event inside top_k=5
+    tl = reconstruct_timeline(inc)
+    ret = retrieve_evidence(
+        tl,
+        incident_description=inc.description,
+        top_k=5,
+        prioritize_severity=True,
+    )
+    assert any("OutOfMemoryError" in item.entry.description for item in ret.items)
+
+
 @pytest.mark.live_connector
 def test_live_github_public_actions_connector() -> None:
     """Opt-in live check querying a public repository's GitHub Actions runs."""

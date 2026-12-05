@@ -20,7 +20,7 @@ REQUIRED_PACKAGES = [
     "docker",
     "streamlit",
     "pytest",
-    "httpx2",
+    "httpx",
     "dotenv",
     "ollama",
     "matplotlib",

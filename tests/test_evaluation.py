@@ -776,4 +776,65 @@ def test_system_d_abstains_on_symptom_only_ci_and_healthy_loghub_lines() -> None
     assert healthy_hdfs.diagnosis.abstained is True
 
 
+def test_system_d_accepts_hadoop_noroutetohost_with_priority_bounding() -> None:
+    """Severity-prioritized bounding + Loghub rules accept real Hadoop NoRouteToHostException."""
+    from src.connectors.normalizer import LogNormalizer
+    from src.retrieval.retriever import retrieve_evidence
+
+    lines = [
+        f"2015-10-18 18:05:{i % 60:02d},{i:03d} WARN [LeaseRenewer] Failed to renew lease id={i}"
+        for i in range(1, 90)
+    ]
+    lines.append(
+        "2015-10-18 18:06:26,029 FATAL [IPC Server handler 13 on 62270] "
+        "org.apache.hadoop.mapred.TaskAttemptListenerImpl: exited : "
+        "java.net.NoRouteToHostException: No route to host: no further information"
+    )
+    norm = LogNormalizer().normalize_raw_text(
+        "\n".join(lines),
+        incident_id="LOGHUB-HADOOP-RECALL",
+        title="Hadoop trace",
+        description="Normalized raw server log 'Hadoop_2k.log'",
+        default_service="hadoop",
+        source_name="loghub:generic",
+        max_events=60,
+    )
+    tl = reconstruct_timeline(norm.incident)
+    ret = retrieve_evidence(
+        tl,
+        incident_description=norm.incident.description,
+        top_k=5,
+        prioritize_severity=True,
+    )
+    fatal_entry = next(
+        item.entry for item in ret.items if "NoRouteToHostException" in item.entry.description
+    )
+    diag = DiagnosisResult(
+        incident_id=norm.incident.incident_id,
+        system_config="system_c_llm_verified",
+        incident_summary="TaskAttemptListener failed with NoRouteToHostException.",
+        candidate_causes=[
+            CandidateCause(
+                cause=RootCauseCategory.NETWORK_CONNECTIVITY_FAILURE,
+                score=9.0,
+                supporting_evidence_ids=[fatal_entry.id],
+                rationale="FATAL NoRouteToHostException confirms route failure to msra-sa-41.",
+            )
+        ],
+        selected_root_cause=RootCauseCategory.NETWORK_CONNECTIVITY_FAILURE,
+        supporting_evidence_ids=[fatal_entry.id],
+        contradictory_evidence_ids=[],
+        explanation=f"{fatal_entry.id} directly reports java.net.NoRouteToHostException.",
+        uncertainty="Low.",
+        suggested_next_steps=["Verify host routing and firewall reachability to port 9000."],
+    )
+    res = run_system_d(tl, precomputed_diagnosis=diag)
+    assert res.decision_status == DecisionStatus.ACCEPTED_DIAGNOSIS
+    assert res.diagnosis.abstained is False
+    assert res.diagnosis.selected_root_cause == RootCauseCategory.NETWORK_CONNECTIVITY_FAILURE
+    assert res.verification.evidence_check.direct_evidence_ids == [fatal_entry.id]
+    assert res.verification.overall_support_score >= 0.85
+
+
+
 

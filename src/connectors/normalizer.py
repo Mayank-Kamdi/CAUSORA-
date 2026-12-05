@@ -55,6 +55,15 @@ _SEV_CRITICAL_RE = re.compile(r"\b(?:FATAL|CRITICAL|CRIT|PANIC|EMERG)\b")
 _SEV_ERROR_RE = re.compile(r"\b(?:ERROR|ERR|EXCEPTION|FAILED|FAILURE|TRACEBACK)\b", re.IGNORECASE)
 _SEV_WARN_RE = re.compile(r"\b(?:WARN|WARNING)\b", re.IGNORECASE)
 _SEV_INFO_RE = re.compile(r"\b(?:INFO|NOTICE|DEBUG|TRACE)\b")
+_EXPLICIT_LEVEL_RE = re.compile(
+    r"^(?:[-|]\s*)?(?:\[)?(?P<lvl>FATAL|CRITICAL|CRIT|PANIC|EMERG|ERROR|ERR|WARN|WARNING|INFO|DEBUG|TRACE)"
+    r"(?:\])?(?=[\s:\]|])",
+    re.IGNORECASE,
+)
+_EXCEPTION_SIGNAL_RE = re.compile(
+    r"\b(?:[A-Za-z_]\w*(?:Error|Exception)|Traceback|Out\s+of\s+Memory|Segmentation\s+fault|"
+    r"DataStreamer\s+Exception)\b"
+)
 
 _NETWORK_EVENT_RE = re.compile(
     r"\b(?:connection\s+refused|timed?\s*out|econnrefused|dns|resolve\s+host|socket|tls|ssl|502|504)\b",
@@ -75,7 +84,7 @@ _DEPLOY_EVENT_RE = re.compile(
 
 # Leading timestamp extraction patterns
 _ISO_LEADING_RE = re.compile(
-    r"^(?P<ts>\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)\s+(?P<rest>.*)$"
+    r"^(?P<ts>\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?)\s+(?P<rest>.*)$"
 )
 _SYSLOG_LEADING_RE = re.compile(
     r"^(?P<ts>[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})\s+(?P<rest>.*)$"
@@ -260,14 +269,37 @@ def _infer_severity_and_clean_message(
     text = _GITHUB_GROUP_RE.sub("", text).strip()
 
     if explicit_severity is not None and not is_gh_error:
-        return text, explicit_severity, explicit_severity in {
+        high_prio = explicit_severity in {
             SeverityLevel.CRITICAL,
             SeverityLevel.HIGH,
             SeverityLevel.ERROR,
-        }
+        } or bool(_EXCEPTION_SIGNAL_RE.search(text) or _EXIT_CODE_ERROR_RE.search(text))
+        return text, explicit_severity, high_prio
 
     if is_gh_error:
         return text, SeverityLevel.ERROR, True
+
+    explicit_hdr = _EXPLICIT_LEVEL_RE.match(text)
+    if explicit_hdr:
+        lvl = explicit_hdr.group("lvl").upper()
+        if lvl in {"FATAL", "CRITICAL", "CRIT", "PANIC", "EMERG"}:
+            return text, SeverityLevel.CRITICAL, True
+        if lvl in {"ERROR", "ERR"}:
+            if _SEV_CRITICAL_RE.search(text) or _EXIT_CODE_ERROR_RE.search(text):
+                return text, SeverityLevel.CRITICAL, True
+            return text, SeverityLevel.ERROR, True
+        if lvl in {"WARN", "WARNING"}:
+            if _EXIT_CODE_ERROR_RE.search(text):
+                return text, SeverityLevel.CRITICAL, True
+            return text, SeverityLevel.WARNING, bool(
+                _EXCEPTION_SIGNAL_RE.search(text) or _TRACE_START_RE.search(text)
+            )
+        if _EXIT_CODE_ERROR_RE.search(text):
+            return text, SeverityLevel.CRITICAL, True
+        if _EXCEPTION_SIGNAL_RE.search(text):
+            return text, SeverityLevel.INFO, True
+        return text, SeverityLevel.INFO, False
+
     if _SEV_CRITICAL_RE.search(text) or _EXIT_CODE_ERROR_RE.search(text):
         return text, SeverityLevel.CRITICAL, True
     if _SEV_ERROR_RE.search(text) or _TRACE_START_RE.search(text):
@@ -550,37 +582,97 @@ class LogNormalizer:
             item["repeat_count"] = 1
             deduped.append(item)
 
-        # Tiered priority windowing preserving +/-2 surrounding context lines around failures
+        # Severity-aware & template-diverse priority windowing:
+        # 1. forced events -> 2. unique CRITICAL/FATAL -> 3. unique ERROR/Exception ->
+        # 4. unique Exception-bearing WARN -> 5. remaining CRITICAL/ERROR ->
+        # 6. unique WARN -> 7. +/-2 context neighbors -> 8. remaining WARN -> 9. INFO noise.
         forced_indices = [i for i, x in enumerate(deduped) if x["force_priority"]]
-        error_indices = [
-            i for i, x in enumerate(deduped)
-            if not x["force_priority"] and x["is_high_priority"]
-        ]
+        forced_set = set(forced_indices)
+
+        seen_high_templates: set[tuple[str, int]] = set()
+        critical_first_indices: list[int] = []
+        critical_repeat_indices: list[int] = []
+        error_first_indices: list[int] = []
+        error_repeat_indices: list[int] = []
+        warn_exc_first_indices: list[int] = []
+
+        for i, x in enumerate(deduped):
+            if i in forced_set:
+                continue
+            sev: SeverityLevel = x["severity"]
+            tpl_key = (x["service"], x["template_id"])
+            if sev in {SeverityLevel.CRITICAL, SeverityLevel.HIGH}:
+                if tpl_key not in seen_high_templates:
+                    seen_high_templates.add(tpl_key)
+                    critical_first_indices.append(i)
+                else:
+                    critical_repeat_indices.append(i)
+            elif sev == SeverityLevel.ERROR or (x["is_high_priority"] and sev != SeverityLevel.WARNING):
+                if tpl_key not in seen_high_templates:
+                    seen_high_templates.add(tpl_key)
+                    error_first_indices.append(i)
+                else:
+                    error_repeat_indices.append(i)
+            elif sev == SeverityLevel.WARNING and x["is_high_priority"]:
+                if tpl_key not in seen_high_templates:
+                    seen_high_templates.add(tpl_key)
+                    warn_exc_first_indices.append(i)
+                else:
+                    error_repeat_indices.append(i)
+
+        high_prio_set = set(
+            forced_indices
+            + critical_first_indices
+            + critical_repeat_indices
+            + error_first_indices
+            + error_repeat_indices
+            + warn_exc_first_indices
+        )
         context_set: set[int] = set()
-        for fail_idx in forced_indices + error_indices:
+        for fail_idx in forced_indices + critical_first_indices + error_first_indices + warn_exc_first_indices:
             for offset in (-2, -1, 1, 2):
                 ctx = fail_idx + offset
                 if 0 <= ctx < len(deduped):
                     context_set.add(ctx)
 
-        warn_indices = [
-            i for i, x in enumerate(deduped)
-            if i not in forced_indices and i not in error_indices and x["severity"] == SeverityLevel.WARNING
-        ]
+        seen_warn_templates: set[tuple[str, int]] = set()
+        warn_first_indices: list[int] = []
+        warn_repeat_indices: list[int] = []
+        for i, x in enumerate(deduped):
+            if i in high_prio_set or x["severity"] != SeverityLevel.WARNING:
+                continue
+            tpl_key = (x["service"], x["template_id"])
+            if tpl_key not in seen_warn_templates:
+                seen_warn_templates.add(tpl_key)
+                warn_first_indices.append(i)
+            else:
+                warn_repeat_indices.append(i)
+
+        warn_set = set(warn_first_indices + warn_repeat_indices)
         context_indices = [
             i for i in sorted(context_set)
-            if i not in forced_indices and i not in error_indices and i not in warn_indices
+            if i not in high_prio_set and i not in warn_set
         ]
         info_indices = [
             i for i in range(len(deduped))
-            if i not in forced_indices
-            and i not in error_indices
-            and i not in warn_indices
+            if i not in high_prio_set
+            and i not in warn_set
             and i not in context_set
         ]
 
         selected: set[int] = set()
-        for bucket in (forced_indices, error_indices, warn_indices, context_indices, info_indices):
+        for bucket in (
+            forced_indices,
+            critical_first_indices,
+            error_first_indices,
+            warn_exc_first_indices,
+            critical_repeat_indices,
+            error_repeat_indices,
+            warn_first_indices,
+            context_indices,
+            warn_repeat_indices,
+            info_indices,
+        ):
             for idx in bucket:
                 if len(selected) >= target_cap:
                     break
