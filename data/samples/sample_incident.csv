@@ -1,0 +1,5 @@
+incident_id,incident_description,id,timestamp,service,event_type,description,severity,source
+INC-SAMPLE-002,Payment worker backlog and memory pressure after batch job surge,E101,2026-01-12T14:10:00Z,payment-worker,metric,Container RSS memory utilization reached 94% of 2GiB limit.,warning,cadvisor
+INC-SAMPLE-002,Payment worker backlog and memory pressure after batch job surge,E102,2026-01-12T14:10:30Z,payment-worker,log,OutOfMemoryError triggered during invoice payload serialization.,critical,worker-logs
+INC-SAMPLE-002,Payment worker backlog and memory pressure after batch job surge,E103,2026-01-12T14:10:45Z,payment-worker,health_check,Readiness probe failed with connection refused on port 8080.,error,kubelet
+INC-SAMPLE-002,Payment worker backlog and memory pressure after batch job surge,E104,2026-01-12T14:11:00Z,queue-broker,alert,Dead-letter queue depth grew from 0 to 1420 messages.,high,rabbitmq-monitor

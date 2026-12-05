@@ -1,0 +1,17 @@
+{
+  "incident_id": "INC-017",
+  "root_cause": "cache_failure",
+  "critical_evidence_ids": [
+    "E001",
+    "E003"
+  ],
+  "supporting_evidence_ids": [
+    "E002",
+    "E004",
+    "E006"
+  ],
+  "contradictory_evidence_ids": [],
+  "expected_abstain": false,
+  "category": "cache_failure",
+  "notes": "Memcached slab exhaustion and eviction storm caused hit-rate collapse."
+}

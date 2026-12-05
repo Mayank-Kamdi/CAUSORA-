@@ -1,0 +1,16 @@
+{
+  "incident_id": "INC-SAMPLE-001",
+  "root_cause": "database_pool_misconfiguration",
+  "category": "database_connection_pool",
+  "critical_evidence_ids": [
+    "E001",
+    "E002"
+  ],
+  "supporting_evidence_ids": [
+    "E003",
+    "E004"
+  ],
+  "contradictory_evidence_ids": [],
+  "expected_abstain": false,
+  "notes": "Requires E001 config change together with E002 pool exhaustion to attribute DB pool misconfiguration."
+}

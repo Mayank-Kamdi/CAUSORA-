@@ -1,0 +1,97 @@
+{
+  "incident_id": "INC-005",
+  "title": "Search indexer JVM heap exhaustion and GC thrashing",
+  "description": "Search service became unresponsive as old-gen heap hit 99.6% capacity.",
+  "reported_at": "2026-01-18T21:47:20+00:00",
+  "severity": "high",
+  "services_involved": [
+    "search-indexer",
+    "search-api"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-18T21:45:01+00:00",
+      "service": "metrics-collector",
+      "event_type": "metric",
+      "description": "Disk IOPS on /var/log nominal at 140 req/s.",
+      "severity": "info",
+      "source": "node-exporter",
+      "metadata": {
+        "iops": 140
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-18T21:46:15+00:00",
+      "service": "search-api",
+      "event_type": "alert",
+      "description": "HTTP 500 error spike on /api/search exceeding 12% threshold.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 14.2
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-18T21:46:50+00:00",
+      "service": "billing-cron",
+      "event_type": "log",
+      "description": "Hourly tax table checksum verified cleanly.",
+      "severity": "info",
+      "source": "cron-logs",
+      "metadata": {
+        "status": "ok"
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-18T21:45:18+00:00",
+      "service": "search-indexer",
+      "event_type": "metric",
+      "description": "JVM Old Gen heap occupancy reached 99.6% with Full GC pause consuming 92% of CPU time.",
+      "severity": "critical",
+      "source": "jmx-exporter",
+      "metadata": {
+        "heap_pct": 99.6
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-18T21:45:39+00:00",
+      "service": "search-indexer",
+      "event_type": "log",
+      "description": "java.lang.OutOfMemoryError: Java heap space while materializing facet map.",
+      "severity": "critical",
+      "source": "jvm-logs",
+      "metadata": {
+        "gc_overhead_pct": 92
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-18T21:46:33+00:00",
+      "service": "search-indexer",
+      "event_type": "health_check",
+      "description": "Health endpoint /actuator/health timed out after 3000ms.",
+      "severity": "error",
+      "source": "kubelet",
+      "metadata": {
+        "timeout_ms": 3000
+      }
+    },
+    {
+      "id": "E007",
+      "timestamp": "2026-01-18T21:45:57+00:00",
+      "service": "search-api",
+      "event_type": "metric",
+      "description": "P99 search query latency jumped from 45ms to 7400ms.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p99_ms": 7400
+      }
+    }
+  ]
+}

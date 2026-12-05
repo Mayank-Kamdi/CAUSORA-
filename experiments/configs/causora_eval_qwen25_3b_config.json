@@ -1,0 +1,31 @@
+{
+  "run_name": "causora_eval_qwen25_3b",
+  "model_name": "qwen2.5:3b",
+  "prompt_version": "v1.0",
+  "dataset_version": "1.0.0",
+  "rule_engine_version": "baseline_a_rules_v1.0",
+  "verifier_version": "deterministic_verifier_v1.0",
+  "seed": 42,
+  "top_k": 5,
+  "timeout_seconds": 60.0,
+  "temperature": 0.0,
+  "max_retries": 1,
+  "num_gpu": null,
+  "limit": null,
+  "max_new_llm_calls": 60,
+  "resume": true,
+  "abstention_policy": {
+    "policy_version": "abstention_policy_v1.0",
+    "min_support_score": 0.55,
+    "abstain_on_invalid_references": true,
+    "abstain_on_missing_direct_support": true,
+    "abstain_on_unsupported_causal_claim": true,
+    "abstain_on_temporal_inversion": true,
+    "abstain_on_unacknowledged_contradiction": true,
+    "abstain_on_contradictory_cited_as_support": true,
+    "abstain_on_internal_score_contradiction": false
+  },
+  "configs_dir": "experiments\\configs",
+  "results_dir": "experiments\\results",
+  "synthetic_dir": "data\\synthetic"
+}

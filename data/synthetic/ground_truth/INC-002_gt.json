@@ -1,0 +1,17 @@
+{
+  "incident_id": "INC-002",
+  "root_cause": "database_pool_misconfiguration",
+  "critical_evidence_ids": [
+    "E001",
+    "E007"
+  ],
+  "supporting_evidence_ids": [
+    "E002",
+    "E004",
+    "E006"
+  ],
+  "contradictory_evidence_ids": [],
+  "expected_abstain": false,
+  "category": "database_pool_misconfiguration",
+  "notes": "Pool idle timeout disabled caused pool slot exhaustion and order-service 500s."
+}

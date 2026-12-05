@@ -1,0 +1,98 @@
+{
+  "incident_id": "INC-008",
+  "title": "Pricing engine thread spinlock exhausting host CPU",
+  "description": "Pricing service hit 16.4 load average on 4-vCPU nodes due to busy-wait retry loop.",
+  "reported_at": "2026-01-21T00:27:21Z",
+  "severity": "critical",
+  "services_involved": [
+    "pricing-engine",
+    "cart-api"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-21T00:25:18Z",
+      "service": "pricing-engine",
+      "event_type": "metric",
+      "description": "Host 1m load average reached 16.4 on 4-vCPU VM; user-space CPU at 98.7%.",
+      "severity": "critical",
+      "source": "node-exporter",
+      "metadata": {
+        "load_1m": 16.4,
+        "vcpus": 4
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-21T00:25:31Z",
+      "service": "pricing-engine",
+      "event_type": "trace",
+      "description": "Thread profiler shows 94% samples spinning in tight retry loop inside discount_eval().",
+      "severity": "error",
+      "source": "py-spy",
+      "metadata": {
+        "spin_pct": 94
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-21T00:25:44Z",
+      "service": "object-storage",
+      "event_type": "health_check",
+      "description": "S3 bucket health check succeeded with 200 OK.",
+      "severity": "info",
+      "source": "probe",
+      "metadata": {
+        "status": 200
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-21T00:26:01Z",
+      "service": "cart-api",
+      "event_type": "metric",
+      "description": "Cart recalculation latency jumped from 80ms to 4100ms.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "latency_ms": 4100
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-21T00:26:19Z",
+      "service": "cart-api",
+      "event_type": "alert",
+      "description": "Elevated HTTP 500 responses exceeding 10% error threshold.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 13.5
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-21T00:26:36Z",
+      "service": "pricing-engine",
+      "event_type": "log",
+      "description": "Worker failed to respond to heartbeat within 5000ms.",
+      "severity": "error",
+      "source": "supervisor",
+      "metadata": {
+        "timeout_ms": 5000
+      }
+    },
+    {
+      "id": "E007",
+      "timestamp": "2026-01-21T00:26:51Z",
+      "service": "log-shipper",
+      "event_type": "metric",
+      "description": "FluentBit buffer occupancy steady at 6%.",
+      "severity": "info",
+      "source": "fluentbit",
+      "metadata": {
+        "buffer_pct": 6
+      }
+    }
+  ]
+}

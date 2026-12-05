@@ -1,0 +1,17 @@
+{
+  "incident_id": "INC-013",
+  "root_cause": "deployment_regression",
+  "critical_evidence_ids": [
+    "E002",
+    "E003"
+  ],
+  "supporting_evidence_ids": [
+    "E004",
+    "E005",
+    "E006"
+  ],
+  "contradictory_evidence_ids": [],
+  "expected_abstain": false,
+  "category": "deployment_regression",
+  "notes": "Deployment v3.8.0 directly introduced the crashing TypeError."
+}

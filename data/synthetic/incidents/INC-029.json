@@ -1,0 +1,86 @@
+{
+  "incident_id": "INC-029",
+  "title": "Poison-pill message blocking SQS worker prefetch pipeline",
+  "description": "Malformed JSON event without dead-letter redrive looped endlessly in webhook consumers.",
+  "reported_at": "2026-02-04T21:11:10Z",
+  "severity": "high",
+  "services_involved": [
+    "sqs-queue",
+    "webhook-consumer",
+    "webhook-api"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-02-04T21:10:07Z",
+      "service": "webhook-api",
+      "event_type": "metric",
+      "description": "Webhook delivery latency P99 increased to 9800ms.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p99_ms": 9800
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-02-04T21:09:36Z",
+      "service": "sqs-queue",
+      "event_type": "metric",
+      "description": "ApproximateNumberOfMessagesVisible spiked from 20 to 41,200; oldest message age 620s.",
+      "severity": "critical",
+      "source": "queue-exporter",
+      "metadata": {
+        "backlog": 41200
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-02-04T21:10:40Z",
+      "service": "webhook-consumer",
+      "event_type": "health_check",
+      "description": "Worker queue lag health check failed (lag > 10,000).",
+      "severity": "error",
+      "source": "kubelet",
+      "metadata": {
+        "lag": 41200
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-02-04T21:10:23Z",
+      "service": "webhook-api",
+      "event_type": "alert",
+      "description": "HTTP 500/503 error rate exceeded 15% due to backpressure.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 15.8
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-02-04T21:09:18Z",
+      "service": "webhook-consumer",
+      "event_type": "log",
+      "description": "Poison message msg-881a failed JSON decode 42 times in a row without DLQ redrive, blocking worker slots.",
+      "severity": "error",
+      "source": "worker-logs",
+      "metadata": {
+        "retries": 42
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-02-04T21:09:49Z",
+      "service": "metrics-db",
+      "event_type": "metric",
+      "description": "Time-series write latency nominal at 11ms.",
+      "severity": "info",
+      "source": "prometheus",
+      "metadata": {
+        "p95_ms": 11
+      }
+    }
+  ]
+}

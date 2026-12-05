@@ -1,0 +1,98 @@
+{
+  "incident_id": "INC-024",
+  "title": "Upstream shipping rate API hang without circuit breaker",
+  "description": "Carrier rate API stalled indefinitely, pinning fulfillment-api HTTP client connections.",
+  "reported_at": "2026-02-01T08:45:21Z",
+  "severity": "high",
+  "services_involved": [
+    "carrier-rate-api",
+    "fulfillment-api",
+    "order-web"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-02-01T08:43:01Z",
+      "service": "session-store",
+      "event_type": "metric",
+      "description": "Active user sessions normal at 4,120.",
+      "severity": "info",
+      "source": "redis-exporter",
+      "metadata": {
+        "sessions": 4120
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-02-01T08:43:23Z",
+      "service": "fulfillment-api",
+      "event_type": "log",
+      "description": "ReadTimeoutError calling upstream carrier-rate-api/quote after 15000ms wait.",
+      "severity": "error",
+      "source": "app-logs",
+      "metadata": {
+        "timeout_ms": 15000
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-02-01T08:43:38Z",
+      "service": "carrier-rate-api",
+      "event_type": "trace",
+      "description": "Upstream span carrier-rate-api/quote stalled 15.2s before socket close.",
+      "severity": "critical",
+      "source": "otel-tracer",
+      "metadata": {
+        "span_ms": 15200
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-02-01T08:43:57Z",
+      "service": "order-web",
+      "event_type": "metric",
+      "description": "Order web P95 latency rose from 140ms to 15400ms.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p95_ms": 15400
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-02-01T08:44:14Z",
+      "service": "order-web",
+      "event_type": "alert",
+      "description": "HTTP 504 gateway timeout rate reached 33% on /shipping/rates.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 33.0
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-02-01T08:44:32Z",
+      "service": "fulfillment-api",
+      "event_type": "health_check",
+      "description": "Health check degraded due to exhausted outbound connection slots.",
+      "severity": "error",
+      "source": "kubelet",
+      "metadata": {
+        "slots_free": 0
+      }
+    },
+    {
+      "id": "E007",
+      "timestamp": "2026-02-01T08:44:51Z",
+      "service": "metrics-exporter",
+      "event_type": "log",
+      "description": "Prometheus target scrape succeeded.",
+      "severity": "info",
+      "source": "prometheus",
+      "metadata": {
+        "status": "up"
+      }
+    }
+  ]
+}

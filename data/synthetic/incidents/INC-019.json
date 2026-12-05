@@ -1,0 +1,86 @@
+{
+  "incident_id": "INC-019",
+  "title": "Database WAL volume 100% full halting transactions",
+  "description": "Unrotated debug logs and WAL segments filled /var/lib/postgresql to 100% capacity.",
+  "reported_at": "2026-01-28T19:16:58Z",
+  "severity": "critical",
+  "services_involved": [
+    "postgres-db",
+    "ledger-api"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-28T19:15:01Z",
+      "service": "redis-cache",
+      "event_type": "health_check",
+      "description": "Redis ping PONG OK.",
+      "severity": "info",
+      "source": "probe",
+      "metadata": {
+        "status": "ok"
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-28T19:15:23Z",
+      "service": "postgres-db",
+      "event_type": "metric",
+      "description": "Filesystem /var/lib/postgresql reached 100.0% used (0 bytes available).",
+      "severity": "critical",
+      "source": "node-exporter",
+      "metadata": {
+        "mount": "/var/lib/postgresql",
+        "used_pct": 100.0
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-28T19:15:38Z",
+      "service": "postgres-db",
+      "event_type": "log",
+      "description": "PANIC: could not write to file pg_wal/000000010000004A: No space left on device (ENOSPC).",
+      "severity": "critical",
+      "source": "postgres-logs",
+      "metadata": {
+        "errno": "ENOSPC"
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-28T19:15:56Z",
+      "service": "ledger-api",
+      "event_type": "log",
+      "description": "Write transaction failed with database I/O error.",
+      "severity": "error",
+      "source": "app-logs",
+      "metadata": {
+        "op": "commit"
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-28T19:16:12Z",
+      "service": "ledger-api",
+      "event_type": "alert",
+      "description": "HTTP 500 error rate spiked to 52% on write endpoints.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 52.0
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-28T19:16:28Z",
+      "service": "ledger-api",
+      "event_type": "metric",
+      "description": "P95 request duration increased to 3100ms.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p95_ms": 3100
+      }
+    }
+  ]
+}

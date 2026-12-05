@@ -1,0 +1,17 @@
+{
+  "incident_id": "INC-028",
+  "root_cause": "queue_backlog",
+  "critical_evidence_ids": [
+    "E002",
+    "E003"
+  ],
+  "supporting_evidence_ids": [
+    "E004",
+    "E005",
+    "E006"
+  ],
+  "contradictory_evidence_ids": [],
+  "expected_abstain": false,
+  "category": "queue_backlog",
+  "notes": "Zero active queue consumers caused 85k message backlog and processing timeouts."
+}

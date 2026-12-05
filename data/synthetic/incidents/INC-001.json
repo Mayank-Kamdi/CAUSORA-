@@ -1,0 +1,86 @@
+{
+  "incident_id": "INC-001",
+  "title": "Checkout API HTTP 500s after DB pool max_size reduction",
+  "description": "Checkout endpoint began failing with timeouts immediately after a configuration release.",
+  "reported_at": "2026-01-16T01:42:09Z",
+  "severity": "high",
+  "services_involved": [
+    "deployment",
+    "postgres-primary",
+    "checkout-api"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-16T01:40:01Z",
+      "service": "catalog-sync",
+      "event_type": "log",
+      "description": "Scheduled hourly product index delta sync completed in 1.4s.",
+      "severity": "info",
+      "source": "cron-runner",
+      "metadata": {
+        "rows": 312
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-16T01:40:30Z",
+      "service": "deployment",
+      "event_type": "config_change",
+      "description": "Updated DB_POOL_MAX_SIZE from 80 to 4 in checkout-api release v4.11.2.",
+      "severity": "info",
+      "source": "deploy-audit",
+      "metadata": {
+        "release": "v4.11.2"
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-16T01:40:50Z",
+      "service": "postgres-primary",
+      "event_type": "log",
+      "description": "Connection acquisition wait timed out after 5000ms; active pool connections 4/4.",
+      "severity": "error",
+      "source": "pg-pool",
+      "metadata": {
+        "pool_limit": 4
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-16T01:41:06Z",
+      "service": "checkout-api",
+      "event_type": "metric",
+      "description": "P99 HTTP request latency rose from 110ms to 4920ms on /v1/checkout.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p99_ms": 4920
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-16T01:41:23Z",
+      "service": "checkout-api",
+      "event_type": "alert",
+      "description": "HTTP 500 error rate reached 21.4% across checkout-api pods.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_rate_pct": 21.4
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-16T01:41:39Z",
+      "service": "checkout-api",
+      "event_type": "health_check",
+      "description": "Readiness probe /healthz failed with HTTP 503 due to handler saturation.",
+      "severity": "error",
+      "source": "kubelet",
+      "metadata": {
+        "status": 503
+      }
+    }
+  ]
+}

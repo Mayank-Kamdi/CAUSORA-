@@ -1,0 +1,54 @@
+{
+  "incident_id": "INC-SAMPLE-001",
+  "title": "Checkout API latency spike and database pool exhaustion",
+  "description": "Checkout service started returning HTTP 500 errors shortly after a deployment modified database connection pool configuration.",
+  "reported_at": "2026-01-10T10:02:00Z",
+  "severity": "high",
+  "services_involved": [
+    "deployment",
+    "database",
+    "checkout-api"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-10T10:00:00Z",
+      "service": "deployment",
+      "event_type": "config_change",
+      "description": "Updated DB_POOL_MAX_SIZE from 100 to 5 in prod-checkout-api release v2.14.0.",
+      "severity": "info",
+      "source": "deploy-audit",
+      "metadata": {
+        "release": "v2.14.0",
+        "parameter": "DB_POOL_MAX_SIZE"
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-10T10:00:25Z",
+      "service": "database",
+      "event_type": "log",
+      "description": "Connection acquisition timeout after 5000ms; active pool connections at 5/5.",
+      "severity": "error",
+      "source": "postgres-pool"
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-10T10:00:45Z",
+      "service": "checkout-api",
+      "event_type": "metric",
+      "description": "P99 request latency increased from 120ms to 4800ms.",
+      "severity": "warning",
+      "source": "prometheus"
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-10T10:01:10Z",
+      "service": "checkout-api",
+      "event_type": "alert",
+      "description": "HTTP 500 error rate exceeded 18% threshold on /api/v1/checkout.",
+      "severity": "critical",
+      "source": "alertmanager"
+    }
+  ]
+}

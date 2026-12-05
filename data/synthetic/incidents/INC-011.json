@@ -1,0 +1,86 @@
+{
+  "incident_id": "INC-011",
+  "title": "CoreDNS lookup failure breaking internal service discovery",
+  "description": "Misbehaving DNS forwarder caused NXDOMAIN/SERVFAIL responses across cluster services.",
+  "reported_at": "2026-01-23T03:43:08Z",
+  "severity": "critical",
+  "services_involved": [
+    "coredns",
+    "inventory-api",
+    "storefront-web"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-23T03:42:05Z",
+      "service": "storefront-web",
+      "event_type": "metric",
+      "description": "Average page render latency surged to 3400ms.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "avg_ms": 3400
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-23T03:41:17Z",
+      "service": "coredns",
+      "event_type": "network",
+      "description": "DNS SERVFAIL error rate jumped to 64% on UDP port 53 for *.svc.cluster.local.",
+      "severity": "critical",
+      "source": "dns-metrics",
+      "metadata": {
+        "servfail_pct": 64.0
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-23T03:42:21Z",
+      "service": "storefront-web",
+      "event_type": "alert",
+      "description": "HTTP 500 internal error alert triggered on storefront product pages.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 41.0
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-23T03:41:32Z",
+      "service": "storefront-web",
+      "event_type": "log",
+      "description": "socket.gaierror: [Errno -3] Temporary failure in name resolution for inventory-api.internal.",
+      "severity": "error",
+      "source": "app-logs",
+      "metadata": {
+        "host": "inventory-api.internal"
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-23T03:41:47Z",
+      "service": "inventory-db",
+      "event_type": "metric",
+      "description": "Database CPU steady at 21% and buffer cache hit ratio 99.2%.",
+      "severity": "info",
+      "source": "pg-exporter",
+      "metadata": {
+        "cpu_pct": 21
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-23T03:42:38Z",
+      "service": "inventory-api",
+      "event_type": "health_check",
+      "description": "External synthetic check reported 503 Service Unavailable.",
+      "severity": "error",
+      "source": "uptime-probe",
+      "metadata": {
+        "status": 503
+      }
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "incident_id": "INC-020",
+  "title": "Root filesystem inode exhaustion blocking temp file creation",
+  "description": "Millions of uncleaned session temp files exhausted 100% of ext4 inodes on /tmp.",
+  "reported_at": "2026-01-29T12:17:09+00:00",
+  "severity": "high",
+  "services_involved": [
+    "upload-service",
+    "ingress-proxy"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-29T12:15:16+00:00",
+      "service": "upload-service",
+      "event_type": "metric",
+      "description": "Inode utilization on /tmp hit 100.0% (4,194,304 / 4,194,304 inodes allocated).",
+      "severity": "critical",
+      "source": "node-exporter",
+      "metadata": {
+        "inode_pct": 100.0
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-29T12:15:35+00:00",
+      "service": "upload-service",
+      "event_type": "log",
+      "description": "OSError: [Errno 28] No space left on device while creating /tmp/upload_chunk_9921.",
+      "severity": "error",
+      "source": "app-logs",
+      "metadata": {
+        "errno": 28
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-29T12:15:49+00:00",
+      "service": "auth-api",
+      "event_type": "metric",
+      "description": "Auth error rate steady at 0.01%.",
+      "severity": "info",
+      "source": "prometheus",
+      "metadata": {
+        "error_pct": 0.01
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-29T12:16:07+00:00",
+      "service": "ingress-proxy",
+      "event_type": "metric",
+      "description": "P99 upload latency surged to 4300ms.",
+      "severity": "warning",
+      "source": "envoy",
+      "metadata": {
+        "p99_ms": 4300
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-29T12:16:21+00:00",
+      "service": "upload-service",
+      "event_type": "alert",
+      "description": "HTTP 500 error alert triggered on /v1/files.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 31.0
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-29T12:16:39+00:00",
+      "service": "upload-service",
+      "event_type": "health_check",
+      "description": "Health probe failed unable to touch readiness lockfile.",
+      "severity": "error",
+      "source": "kubelet",
+      "metadata": {
+        "probe": "readiness"
+      }
+    }
+  ]
+}

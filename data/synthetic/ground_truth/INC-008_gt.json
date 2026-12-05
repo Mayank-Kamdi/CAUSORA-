@@ -1,0 +1,17 @@
+{
+  "incident_id": "INC-008",
+  "root_cause": "cpu_saturation",
+  "critical_evidence_ids": [
+    "E001",
+    "E002"
+  ],
+  "supporting_evidence_ids": [
+    "E004",
+    "E005",
+    "E006"
+  ],
+  "contradictory_evidence_ids": [],
+  "expected_abstain": false,
+  "category": "cpu_saturation",
+  "notes": "Tight busy-wait CPU loop caused severe run-queue contention and cart timeouts."
+}

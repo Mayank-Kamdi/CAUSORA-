@@ -1,0 +1,97 @@
+{
+  "incident_id": "INC-021",
+  "title": "Kafka broker log volume full stopping message appends",
+  "description": "Retention misconfiguration left Kafka /data/kafka partition at 100% capacity.",
+  "reported_at": "2026-01-30T10:42:21+05:30",
+  "severity": "critical",
+  "services_involved": [
+    "kafka-broker",
+    "telemetry-api"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-30T10:40:03+05:30",
+      "service": "cron-scheduler",
+      "event_type": "log",
+      "description": "Hourly cleanup job started cleanly on worker-02.",
+      "severity": "info",
+      "source": "cron",
+      "metadata": {
+        "host": "worker-02"
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-30T10:40:20+05:30",
+      "service": "kafka-broker",
+      "event_type": "metric",
+      "description": "Disk usage on /data/kafka reached 100.0% (500GiB / 500GiB).",
+      "severity": "critical",
+      "source": "node-exporter",
+      "metadata": {
+        "used_pct": 100.0
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-30T10:40:41+05:30",
+      "service": "kafka-broker",
+      "event_type": "log",
+      "description": "Uncaught exception in log segment append: java.io.IOException: No space left on device; broker shutting down.",
+      "severity": "critical",
+      "source": "kafka-logs",
+      "metadata": {
+        "topic": "events-raw"
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-30T10:41:00+05:30",
+      "service": "telemetry-api",
+      "event_type": "metric",
+      "description": "API P95 latency rose from 40ms to 4800ms waiting on acks.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p95_ms": 4800
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-30T10:41:18+05:30",
+      "service": "telemetry-api",
+      "event_type": "alert",
+      "description": "HTTP 500/503 errors spiked to 29% on /ingest.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 29.0
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-30T10:41:34+05:30",
+      "service": "kafka-broker",
+      "event_type": "health_check",
+      "description": "Broker readiness probe failed on port 9092.",
+      "severity": "error",
+      "source": "kubelet",
+      "metadata": {
+        "port": 9092
+      }
+    },
+    {
+      "id": "E007",
+      "timestamp": "2026-01-30T10:41:51+05:30",
+      "service": "dns-service",
+      "event_type": "metric",
+      "description": "DNS QPS nominal at 230/s.",
+      "severity": "info",
+      "source": "coredns",
+      "metadata": {
+        "qps": 230
+      }
+    }
+  ]
+}

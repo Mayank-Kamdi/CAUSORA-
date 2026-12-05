@@ -1,0 +1,307 @@
+{
+  "dataset_version": "1.0.0",
+  "seed": 42,
+  "total_incidents": 30,
+  "category_counts": {
+    "database_pool_misconfiguration": 3,
+    "memory_exhaustion": 3,
+    "cpu_saturation": 3,
+    "network_connectivity_failure": 3,
+    "deployment_regression": 3,
+    "cache_failure": 3,
+    "disk_capacity_exhaustion": 3,
+    "service_dependency_timeout": 3,
+    "auth_permission_misconfiguration": 3,
+    "queue_backlog": 3
+  },
+  "shuffled_incident_ids": [
+    "INC-002",
+    "INC-003",
+    "INC-004",
+    "INC-005",
+    "INC-006",
+    "INC-007",
+    "INC-010",
+    "INC-011",
+    "INC-012",
+    "INC-014",
+    "INC-015",
+    "INC-017",
+    "INC-018",
+    "INC-023",
+    "INC-025",
+    "INC-029"
+  ],
+  "entries": [
+    {
+      "incident_id": "INC-001",
+      "category": "database_pool_misconfiguration",
+      "root_cause": "database_pool_misconfiguration",
+      "incident_file": "incidents\\INC-001.json",
+      "ground_truth_file": "ground_truth\\INC-001_gt.json",
+      "evidence_count": 6,
+      "shuffled_raw_order": false
+    },
+    {
+      "incident_id": "INC-002",
+      "category": "database_pool_misconfiguration",
+      "root_cause": "database_pool_misconfiguration",
+      "incident_file": "incidents\\INC-002.json",
+      "ground_truth_file": "ground_truth\\INC-002_gt.json",
+      "evidence_count": 7,
+      "shuffled_raw_order": true
+    },
+    {
+      "incident_id": "INC-003",
+      "category": "database_pool_misconfiguration",
+      "root_cause": "database_pool_misconfiguration",
+      "incident_file": "incidents\\INC-003.json",
+      "ground_truth_file": "ground_truth\\INC-003_gt.json",
+      "evidence_count": 7,
+      "shuffled_raw_order": true
+    },
+    {
+      "incident_id": "INC-004",
+      "category": "memory_exhaustion",
+      "root_cause": "memory_exhaustion",
+      "incident_file": "incidents\\INC-004.json",
+      "ground_truth_file": "ground_truth\\INC-004_gt.json",
+      "evidence_count": 6,
+      "shuffled_raw_order": true
+    },
+    {
+      "incident_id": "INC-005",
+      "category": "memory_exhaustion",
+      "root_cause": "memory_exhaustion",
+      "incident_file": "incidents\\INC-005.json",
+      "ground_truth_file": "ground_truth\\INC-005_gt.json",
+      "evidence_count": 7,
+      "shuffled_raw_order": true
+    },
+    {
+      "incident_id": "INC-006",
+      "category": "memory_exhaustion",
+      "root_cause": "memory_exhaustion",
+      "incident_file": "incidents\\INC-006.json",
+      "ground_truth_file": "ground_truth\\INC-006_gt.json",
+      "evidence_count": 6,
+      "shuffled_raw_order": true
+    },
+    {
+      "incident_id": "INC-007",
+      "category": "cpu_saturation",
+      "root_cause": "cpu_saturation",
+      "incident_file": "incidents\\INC-007.json",
+      "ground_truth_file": "ground_truth\\INC-007_gt.json",
+      "evidence_count": 6,
+      "shuffled_raw_order": true
+    },
+    {
+      "incident_id": "INC-008",
+      "category": "cpu_saturation",
+      "root_cause": "cpu_saturation",
+      "incident_file": "incidents\\INC-008.json",
+      "ground_truth_file": "ground_truth\\INC-008_gt.json",
+      "evidence_count": 7,
+      "shuffled_raw_order": false
+    },
+    {
+      "incident_id": "INC-009",
+      "category": "cpu_saturation",
+      "root_cause": "cpu_saturation",
+      "incident_file": "incidents\\INC-009.json",
+      "ground_truth_file": "ground_truth\\INC-009_gt.json",
+      "evidence_count": 6,
+      "shuffled_raw_order": false
+    },
+    {
+      "incident_id": "INC-010",
+      "category": "network_connectivity_failure",
+      "root_cause": "network_connectivity_failure",
+      "incident_file": "incidents\\INC-010.json",
+      "ground_truth_file": "ground_truth\\INC-010_gt.json",
+      "evidence_count": 6,
+      "shuffled_raw_order": true
+    },
+    {
+      "incident_id": "INC-011",
+      "category": "network_connectivity_failure",
+      "root_cause": "network_connectivity_failure",
+      "incident_file": "incidents\\INC-011.json",
+      "ground_truth_file": "ground_truth\\INC-011_gt.json",
+      "evidence_count": 6,
+      "shuffled_raw_order": true
+    },
+    {
+      "incident_id": "INC-012",
+      "category": "network_connectivity_failure",
+      "root_cause": "network_connectivity_failure",
+      "incident_file": "incidents\\INC-012.json",
+      "ground_truth_file": "ground_truth\\INC-012_gt.json",
+      "evidence_count": 7,
+      "shuffled_raw_order": true
+    },
+    {
+      "incident_id": "INC-013",
+      "category": "deployment_regression",
+      "root_cause": "deployment_regression",
+      "incident_file": "incidents\\INC-013.json",
+      "ground_truth_file": "ground_truth\\INC-013_gt.json",
+      "evidence_count": 6,
+      "shuffled_raw_order": false
+    },
+    {
+      "incident_id": "INC-014",
+      "category": "deployment_regression",
+      "root_cause": "deployment_regression",
+      "incident_file": "incidents\\INC-014.json",
+      "ground_truth_file": "ground_truth\\INC-014_gt.json",
+      "evidence_count": 6,
+      "shuffled_raw_order": true
+    },
+    {
+      "incident_id": "INC-015",
+      "category": "deployment_regression",
+      "root_cause": "deployment_regression",
+      "incident_file": "incidents\\INC-015.json",
+      "ground_truth_file": "ground_truth\\INC-015_gt.json",
+      "evidence_count": 7,
+      "shuffled_raw_order": true
+    },
+    {
+      "incident_id": "INC-016",
+      "category": "cache_failure",
+      "root_cause": "cache_failure",
+      "incident_file": "incidents\\INC-016.json",
+      "ground_truth_file": "ground_truth\\INC-016_gt.json",
+      "evidence_count": 6,
+      "shuffled_raw_order": false
+    },
+    {
+      "incident_id": "INC-017",
+      "category": "cache_failure",
+      "root_cause": "cache_failure",
+      "incident_file": "incidents\\INC-017.json",
+      "ground_truth_file": "ground_truth\\INC-017_gt.json",
+      "evidence_count": 6,
+      "shuffled_raw_order": true
+    },
+    {
+      "incident_id": "INC-018",
+      "category": "cache_failure",
+      "root_cause": "cache_failure",
+      "incident_file": "incidents\\INC-018.json",
+      "ground_truth_file": "ground_truth\\INC-018_gt.json",
+      "evidence_count": 7,
+      "shuffled_raw_order": true
+    },
+    {
+      "incident_id": "INC-019",
+      "category": "disk_capacity_exhaustion",
+      "root_cause": "disk_capacity_exhaustion",
+      "incident_file": "incidents\\INC-019.json",
+      "ground_truth_file": "ground_truth\\INC-019_gt.json",
+      "evidence_count": 6,
+      "shuffled_raw_order": false
+    },
+    {
+      "incident_id": "INC-020",
+      "category": "disk_capacity_exhaustion",
+      "root_cause": "disk_capacity_exhaustion",
+      "incident_file": "incidents\\INC-020.json",
+      "ground_truth_file": "ground_truth\\INC-020_gt.json",
+      "evidence_count": 6,
+      "shuffled_raw_order": false
+    },
+    {
+      "incident_id": "INC-021",
+      "category": "disk_capacity_exhaustion",
+      "root_cause": "disk_capacity_exhaustion",
+      "incident_file": "incidents\\INC-021.json",
+      "ground_truth_file": "ground_truth\\INC-021_gt.json",
+      "evidence_count": 7,
+      "shuffled_raw_order": false
+    },
+    {
+      "incident_id": "INC-022",
+      "category": "service_dependency_timeout",
+      "root_cause": "service_dependency_timeout",
+      "incident_file": "incidents\\INC-022.json",
+      "ground_truth_file": "ground_truth\\INC-022_gt.json",
+      "evidence_count": 6,
+      "shuffled_raw_order": false
+    },
+    {
+      "incident_id": "INC-023",
+      "category": "service_dependency_timeout",
+      "root_cause": "service_dependency_timeout",
+      "incident_file": "incidents\\INC-023.json",
+      "ground_truth_file": "ground_truth\\INC-023_gt.json",
+      "evidence_count": 6,
+      "shuffled_raw_order": true
+    },
+    {
+      "incident_id": "INC-024",
+      "category": "service_dependency_timeout",
+      "root_cause": "service_dependency_timeout",
+      "incident_file": "incidents\\INC-024.json",
+      "ground_truth_file": "ground_truth\\INC-024_gt.json",
+      "evidence_count": 7,
+      "shuffled_raw_order": false
+    },
+    {
+      "incident_id": "INC-025",
+      "category": "auth_permission_misconfiguration",
+      "root_cause": "auth_permission_misconfiguration",
+      "incident_file": "incidents\\INC-025.json",
+      "ground_truth_file": "ground_truth\\INC-025_gt.json",
+      "evidence_count": 6,
+      "shuffled_raw_order": true
+    },
+    {
+      "incident_id": "INC-026",
+      "category": "auth_permission_misconfiguration",
+      "root_cause": "auth_permission_misconfiguration",
+      "incident_file": "incidents\\INC-026.json",
+      "ground_truth_file": "ground_truth\\INC-026_gt.json",
+      "evidence_count": 6,
+      "shuffled_raw_order": false
+    },
+    {
+      "incident_id": "INC-027",
+      "category": "auth_permission_misconfiguration",
+      "root_cause": "auth_permission_misconfiguration",
+      "incident_file": "incidents\\INC-027.json",
+      "ground_truth_file": "ground_truth\\INC-027_gt.json",
+      "evidence_count": 7,
+      "shuffled_raw_order": false
+    },
+    {
+      "incident_id": "INC-028",
+      "category": "queue_backlog",
+      "root_cause": "queue_backlog",
+      "incident_file": "incidents\\INC-028.json",
+      "ground_truth_file": "ground_truth\\INC-028_gt.json",
+      "evidence_count": 6,
+      "shuffled_raw_order": false
+    },
+    {
+      "incident_id": "INC-029",
+      "category": "queue_backlog",
+      "root_cause": "queue_backlog",
+      "incident_file": "incidents\\INC-029.json",
+      "ground_truth_file": "ground_truth\\INC-029_gt.json",
+      "evidence_count": 6,
+      "shuffled_raw_order": true
+    },
+    {
+      "incident_id": "INC-030",
+      "category": "queue_backlog",
+      "root_cause": "queue_backlog",
+      "incident_file": "incidents\\INC-030.json",
+      "ground_truth_file": "ground_truth\\INC-030_gt.json",
+      "evidence_count": 7,
+      "shuffled_raw_order": false
+    }
+  ]
+}

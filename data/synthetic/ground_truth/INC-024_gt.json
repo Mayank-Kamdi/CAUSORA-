@@ -1,0 +1,17 @@
+{
+  "incident_id": "INC-024",
+  "root_cause": "service_dependency_timeout",
+  "critical_evidence_ids": [
+    "E002",
+    "E003"
+  ],
+  "supporting_evidence_ids": [
+    "E004",
+    "E005",
+    "E006"
+  ],
+  "contradictory_evidence_ids": [],
+  "expected_abstain": false,
+  "category": "service_dependency_timeout",
+  "notes": "Upstream carrier-rate-api ReadTimeoutError stalled fulfillment workers."
+}

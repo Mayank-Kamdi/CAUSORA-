@@ -1,0 +1,98 @@
+{
+  "incident_id": "INC-012",
+  "title": "Firewall ACL block cutting off Kafka broker port 9092",
+  "description": "Network ACL change blocked TCP traffic on port 9092 between producers and brokers.",
+  "reported_at": "2026-01-23T20:42:18Z",
+  "severity": "high",
+  "services_involved": [
+    "network-acl",
+    "event-producer",
+    "analytics-api"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-01-23T20:41:00Z",
+      "service": "analytics-api",
+      "event_type": "metric",
+      "description": "Request latency P95 grew from 90ms to 3200ms awaiting producer flush.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p95_ms": 3200
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-01-23T20:41:15Z",
+      "service": "analytics-api",
+      "event_type": "alert",
+      "description": "HTTP 500 error spike reached 17% on /events/track.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 17.0
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-01-23T20:41:48Z",
+      "service": "redis-cache",
+      "event_type": "metric",
+      "description": "Cache memory steady at 44%.",
+      "severity": "info",
+      "source": "redis-exporter",
+      "metadata": {
+        "mem_pct": 44
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-01-23T20:40:26Z",
+      "service": "network-acl",
+      "event_type": "config_change",
+      "description": "Applied subnet NACL rule DENY TCP port 9092 on subnet-private-c.",
+      "severity": "warning",
+      "source": "net-audit",
+      "metadata": {
+        "port": 9092
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-01-23T20:41:32Z",
+      "service": "event-producer",
+      "event_type": "health_check",
+      "description": "Producer health check degraded: 0 of 3 brokers reachable.",
+      "severity": "error",
+      "source": "kubelet",
+      "metadata": {
+        "brokers_up": 0
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-01-23T20:40:41Z",
+      "service": "event-producer",
+      "event_type": "network",
+      "description": "ConnectionResetError / ECONNREFUSED on broker 10.10.4.12:9092; 100% socket writes dropped.",
+      "severity": "error",
+      "source": "kafka-client",
+      "metadata": {
+        "broker": "10.10.4.12:9092"
+      }
+    },
+    {
+      "id": "E007",
+      "timestamp": "2026-01-23T20:40:02Z",
+      "service": "analytics-api",
+      "event_type": "log",
+      "description": "Nightly report cache warmup completed in 2.1s.",
+      "severity": "info",
+      "source": "app-logs",
+      "metadata": {
+        "duration_s": 2.1
+      }
+    }
+  ]
+}

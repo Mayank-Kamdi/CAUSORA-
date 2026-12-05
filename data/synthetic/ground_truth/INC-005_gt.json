@@ -1,0 +1,17 @@
+{
+  "incident_id": "INC-005",
+  "root_cause": "memory_exhaustion",
+  "critical_evidence_ids": [
+    "E004",
+    "E005"
+  ],
+  "supporting_evidence_ids": [
+    "E002",
+    "E006",
+    "E007"
+  ],
+  "contradictory_evidence_ids": [],
+  "expected_abstain": false,
+  "category": "memory_exhaustion",
+  "notes": "Heap saturation and OutOfMemoryError caused severe latency and 500 errors."
+}

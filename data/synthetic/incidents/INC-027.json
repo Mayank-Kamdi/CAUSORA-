@@ -1,0 +1,98 @@
+{
+  "incident_id": "INC-027",
+  "title": "Rotated DB password mismatch after secret sync failure",
+  "description": "Secret manager rotated service DB password while deployment retained stale credentials.",
+  "reported_at": "2026-02-03T11:06:15Z",
+  "severity": "critical",
+  "services_involved": [
+    "secrets-manager",
+    "inventory-service",
+    "inventory-db"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-02-03T11:04:01Z",
+      "service": "cache-proxy",
+      "event_type": "metric",
+      "description": "Cache memory utilization steady at 51%.",
+      "severity": "info",
+      "source": "redis-exporter",
+      "metadata": {
+        "mem_pct": 51
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-02-03T11:04:22Z",
+      "service": "secrets-manager",
+      "event_type": "config_change",
+      "description": "Rotated secret prod/inventory-db/password to version v19 without pod restart.",
+      "severity": "info",
+      "source": "vault-audit",
+      "metadata": {
+        "secret_version": "v19"
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-02-03T11:04:38Z",
+      "service": "inventory-db",
+      "event_type": "log",
+      "description": "FATAL: password authentication failed for user 'inventory_svc' (28P01).",
+      "severity": "critical",
+      "source": "postgres-logs",
+      "metadata": {
+        "sqlstate": "28P01"
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-02-03T11:04:56Z",
+      "service": "inventory-service",
+      "event_type": "alert",
+      "description": "HTTP 500 error spike reached 48% on /api/inventory.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 48.0
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-02-03T11:05:15Z",
+      "service": "inventory-service",
+      "event_type": "metric",
+      "description": "P95 request latency increased from 55ms to 2750ms on connection retries.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "p95_ms": 2750
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-02-03T11:05:32Z",
+      "service": "inventory-service",
+      "event_type": "health_check",
+      "description": "Readiness probe failed: DB auth check rejected.",
+      "severity": "error",
+      "source": "kubelet",
+      "metadata": {
+        "probe": "readiness"
+      }
+    },
+    {
+      "id": "E007",
+      "timestamp": "2026-02-03T11:05:45Z",
+      "service": "cdn-edge",
+      "event_type": "health_check",
+      "description": "Static edge probe passed.",
+      "severity": "info",
+      "source": "probe",
+      "metadata": {
+        "status": 200
+      }
+    }
+  ]
+}

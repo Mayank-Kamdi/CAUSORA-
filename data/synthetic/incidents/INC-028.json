@@ -1,0 +1,87 @@
+{
+  "incident_id": "INC-028",
+  "title": "RabbitMQ consumer group stalled causing unbounded message lag",
+  "description": "Order-fulfillment queue backed up to 85,000 messages after worker pods scaled to zero.",
+  "reported_at": "2026-02-04T10:07:00+05:30",
+  "severity": "high",
+  "services_involved": [
+    "rabbitmq",
+    "fulfillment-worker",
+    "order-api"
+  ],
+  "evidence": [
+    {
+      "id": "E001",
+      "timestamp": "2026-02-04T10:05:02+05:30",
+      "service": "auth-api",
+      "event_type": "metric",
+      "description": "Token issuance steady at 310/s.",
+      "severity": "info",
+      "source": "prometheus",
+      "metadata": {
+        "rps": 310
+      }
+    },
+    {
+      "id": "E002",
+      "timestamp": "2026-02-04T10:05:18+05:30",
+      "service": "rabbitmq",
+      "event_type": "metric",
+      "description": "Queue 'orders.fulfill' depth grew from 12 to 85,400 messages; active consumers = 0.",
+      "severity": "critical",
+      "source": "rabbitmq-exporter",
+      "metadata": {
+        "queue_depth": 85400,
+        "consumers": 0
+      }
+    },
+    {
+      "id": "E003",
+      "timestamp": "2026-02-04T10:05:37+05:30",
+      "service": "fulfillment-worker",
+      "event_type": "log",
+      "description": "Consumer deployment scaled to 0 replicas after misconfigured HPA metric rule.",
+      "severity": "error",
+      "source": "k8s-events",
+      "metadata": {
+        "replicas": 0
+      }
+    },
+    {
+      "id": "E004",
+      "timestamp": "2026-02-04T10:05:56+05:30",
+      "service": "order-api",
+      "event_type": "metric",
+      "description": "End-to-end order confirmation latency climbed from 400ms to 45000ms.",
+      "severity": "warning",
+      "source": "prometheus",
+      "metadata": {
+        "latency_ms": 45000
+      }
+    },
+    {
+      "id": "E005",
+      "timestamp": "2026-02-04T10:06:12+05:30",
+      "service": "order-api",
+      "event_type": "alert",
+      "description": "HTTP 503/504 timeout alert firing on synchronous order status polls.",
+      "severity": "critical",
+      "source": "alertmanager",
+      "metadata": {
+        "error_pct": 23.0
+      }
+    },
+    {
+      "id": "E006",
+      "timestamp": "2026-02-04T10:06:30+05:30",
+      "service": "rabbitmq",
+      "event_type": "health_check",
+      "description": "Queue SLA monitor breached: oldest unacked message age 340s.",
+      "severity": "error",
+      "source": "sla-probe",
+      "metadata": {
+        "age_s": 340
+      }
+    }
+  ]
+}
