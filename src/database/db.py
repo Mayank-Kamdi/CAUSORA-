@@ -38,6 +38,9 @@ class CausoraDatabase:
         conn.row_factory = sqlite3.Row
         try:
             conn.execute("PRAGMA foreign_keys = ON;")
+            if str(self.db_path) != ":memory:":
+                conn.execute("PRAGMA journal_mode = WAL;")
+            conn.execute("PRAGMA busy_timeout = 5000;")
             yield conn
             conn.commit()
         except Exception:
@@ -45,6 +48,70 @@ class CausoraDatabase:
             raise
         finally:
             conn.close()
+
+    def _migrate_incidents_v1_to_v2(self, conn: sqlite3.Connection) -> None:
+        """Upgrade v1 incidents tables cleanly, rebuilding if a restrictive CHECK exists."""
+        row = conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'incidents'"
+        ).fetchone()
+        table_sql = (row["sql"] or "") if row is not None else ""
+        cols_info = conn.execute("PRAGMA table_info(incidents)").fetchall()
+        existing_cols = {col["name"] for col in cols_info}
+
+        has_check_constraint = "CHECK" in table_sql.upper()
+        if has_check_constraint:
+            conn.execute("ALTER TABLE incidents RENAME TO incidents_v1_backup;")
+            conn.execute(
+                """
+                CREATE TABLE incidents (
+                    incident_id TEXT PRIMARY KEY,
+                    title TEXT,
+                    description TEXT NOT NULL,
+                    evidence_count INTEGER NOT NULL,
+                    source_type TEXT NOT NULL,
+                    external_ref TEXT,
+                    connector_metadata_json TEXT NOT NULL DEFAULT '{}',
+                    payload_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                """
+            )
+            ext_expr = "external_ref" if "external_ref" in existing_cols else "NULL"
+            meta_expr = (
+                "connector_metadata_json"
+                if "connector_metadata_json" in existing_cols
+                else "'{}'"
+            )
+            conn.execute(
+                f"""
+                INSERT INTO incidents (
+                    incident_id, title, description, evidence_count,
+                    source_type, external_ref, connector_metadata_json,
+                    payload_json, created_at
+                )
+                SELECT
+                    incident_id, title, description, evidence_count,
+                    source_type, {ext_expr}, {meta_expr},
+                    payload_json, created_at
+                FROM incidents_v1_backup;
+                """
+            )
+            conn.execute("DROP TABLE incidents_v1_backup;")
+        else:
+            if "external_ref" not in existing_cols:
+                conn.execute("ALTER TABLE incidents ADD COLUMN external_ref TEXT;")
+            if "connector_metadata_json" not in existing_cols:
+                conn.execute(
+                    "ALTER TABLE incidents ADD COLUMN connector_metadata_json TEXT NOT NULL DEFAULT '{}';"
+                )
+
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_incidents_source_type
+                ON incidents (source_type, created_at DESC);
+            """
+        )
+        conn.execute("PRAGMA user_version = 2;")
 
     def _init_schema(self) -> None:
         with self._connect() as conn:
@@ -56,6 +123,8 @@ class CausoraDatabase:
                     description TEXT NOT NULL,
                     evidence_count INTEGER NOT NULL,
                     source_type TEXT NOT NULL,
+                    external_ref TEXT,
+                    connector_metadata_json TEXT NOT NULL DEFAULT '{}',
                     payload_json TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 );
@@ -92,7 +161,8 @@ class CausoraDatabase:
                     ON investigations (incident_id);
                 """
             )
-        logger.info("sqlite_schema_initialized path=%s", self.db_path)
+            self._migrate_incidents_v1_to_v2(conn)
+        logger.info("sqlite_schema_initialized path=%s schema_version=2", self.db_path)
 
     def health_check(self) -> bool:
         """Verify database connectivity via a lightweight SELECT 1 query."""
@@ -105,24 +175,31 @@ class CausoraDatabase:
         incident: IncidentInput,
         *,
         source_type: str = "uploaded_json",
+        external_ref: str | None = None,
+        connector_metadata: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Insert or update an LLM-visible IncidentInput in SQLite using parameterized SQL."""
         now_iso = _utc_now_iso()
         payload_json = incident.model_dump_json()
+        safe_connector_meta = connector_metadata or {}
+        connector_metadata_json = json.dumps(safe_connector_meta)
 
         with self._connect() as conn:
             conn.execute(
                 """
                 INSERT INTO incidents (
                     incident_id, title, description, evidence_count,
-                    source_type, payload_json, created_at
+                    source_type, external_ref, connector_metadata_json,
+                    payload_json, created_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(incident_id) DO UPDATE SET
                     title = excluded.title,
                     description = excluded.description,
                     evidence_count = excluded.evidence_count,
                     source_type = excluded.source_type,
+                    external_ref = excluded.external_ref,
+                    connector_metadata_json = excluded.connector_metadata_json,
                     payload_json = excluded.payload_json,
                     created_at = excluded.created_at
                 """,
@@ -132,15 +209,18 @@ class CausoraDatabase:
                     incident.description,
                     len(incident.evidence),
                     source_type,
+                    external_ref,
+                    connector_metadata_json,
                     payload_json,
                     now_iso,
                 ),
             )
 
         logger.info(
-            "sqlite_incident_saved incident_id=%s source_type=%s evidence=%d",
+            "sqlite_incident_saved incident_id=%s source_type=%s external_ref=%s evidence=%d",
             incident.incident_id,
             source_type,
+            external_ref,
             len(incident.evidence),
         )
         return {
@@ -150,16 +230,19 @@ class CausoraDatabase:
             "evidence_count": len(incident.evidence),
             "services_involved": list(incident.services_involved),
             "source_type": source_type,
+            "external_ref": external_ref,
+            "connector_metadata": safe_connector_meta,
             "created_at": now_iso,
         }
 
     def list_incidents(self) -> list[dict[str, Any]]:
-        """List stored incidents ordered by most recently uploaded."""
+        """List stored incidents ordered by most recently uploaded/ingested."""
         with self._connect() as conn:
             rows = conn.execute(
                 """
                 SELECT incident_id, title, description, evidence_count,
-                       source_type, payload_json, created_at
+                       source_type, external_ref, connector_metadata_json,
+                       payload_json, created_at
                 FROM incidents
                 ORDER BY created_at DESC, incident_id ASC
                 """
@@ -168,6 +251,8 @@ class CausoraDatabase:
         items: list[dict[str, Any]] = []
         for row in rows:
             payload = json.loads(row["payload_json"])
+            raw_meta = row["connector_metadata_json"]
+            connector_meta = json.loads(raw_meta) if raw_meta else {}
             items.append(
                 {
                     "incident_id": row["incident_id"],
@@ -176,10 +261,35 @@ class CausoraDatabase:
                     "evidence_count": row["evidence_count"],
                     "services_involved": payload.get("services_involved", []),
                     "source_type": row["source_type"],
+                    "external_ref": row["external_ref"],
+                    "connector_metadata": connector_meta,
                     "created_at": row["created_at"],
                 }
             )
         return items
+
+    def get_incident_record(self, incident_id: str) -> dict[str, Any] | None:
+        """Fetch stored incident together with source_type and connector provenance."""
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT source_type, external_ref, connector_metadata_json,
+                       payload_json, created_at
+                FROM incidents
+                WHERE incident_id = ?
+                """,
+                (incident_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        raw_meta = row["connector_metadata_json"]
+        return {
+            "source_type": row["source_type"],
+            "external_ref": row["external_ref"],
+            "connector_metadata": json.loads(raw_meta) if raw_meta else {},
+            "created_at": row["created_at"],
+            "incident": IncidentInput.model_validate_json(row["payload_json"]),
+        }
 
     def get_incident(self, incident_id: str) -> IncidentInput | None:
         """Fetch and validate an uploaded IncidentInput by incident_id."""

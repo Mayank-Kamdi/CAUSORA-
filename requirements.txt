@@ -7,7 +7,12 @@ scikit-learn>=1.5.0,<2.0.0
 fastapi>=0.115.0,<1.0.0
 uvicorn>=0.30.0,<1.0.0
 pydantic>=2.7.0,<3.0.0
+pydantic-settings>=2.5.0,<3.0.0
 python-dotenv>=1.0.1,<2.0.0
+
+# Live log connectors and template mining (Phase 10)
+drain3>=0.9.11,<1.0.0
+docker>=7.1.0,<8.0.0
 
 # Local LLM client
 ollama>=0.3.0,<1.0.0
@@ -19,6 +24,7 @@ plotly>=5.22.0,<6.0.0
 
 # Testing
 pytest>=8.3.0,<9.0.0
+httpx2>=2.18.0,<3.0.0
 
 # Optional Phase 6+ semantic embeddings (keep commented until TF-IDF baseline is verified;
 # installing PyTorch + sentence-transformers adds several GB of disk usage)

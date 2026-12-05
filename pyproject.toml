@@ -1,7 +1,8 @@
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
-addopts = ["-m", "not live_llm"]
+addopts = ["-m", "not live_llm and not live_connector"]
 markers = [
     "live_llm: tests requiring a running local Ollama server and pulled model",
+    "live_connector: tests requiring live GitHub Actions API access or a running local Docker daemon",
 ]

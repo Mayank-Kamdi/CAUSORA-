@@ -317,35 +317,229 @@ def _render_bundle_summary(bundle: dict[str, Any]) -> None:
         )
 
 
+def _show_ingest_feedback(ok: bool, status: int, resp: Any, *, source_label: str) -> None:
+    """Display ingestion/normalization metrics and activate the newly saved incident."""
+    if not ok:
+        st.error(f"{source_label} ingestion failed (HTTP {status}):")
+        st.json(resp)
+        return
+
+    saved = resp.get("saved_record", {})
+    inc_id = saved.get("incident_id")
+    stats = resp.get("normalization_stats", {})
+    if stats:
+        trunc_note = " | Tail-truncated (>5MB/20k lines)" if stats.get("truncated") else ""
+        st.success(
+            f"Ingested `{inc_id}` via `{saved.get('source_type')}`: "
+            f"{stats.get('raw_line_count', 0)} raw lines -> "
+            f"{stats.get('unique_templates', 0)} Drain3 templates -> "
+            f"{stats.get('final_event_count', 0)} bounded events{trunc_note}"
+        )
+    else:
+        st.success(f"Uploaded and persisted `{inc_id}` cleanly.")
+
+    if inc_id:
+        st.session_state["selected_incident_id"] = inc_id
+        # Default live-ingested incidents to System D so Causora abstains honestly on weak logs.
+        st.session_state["investigation_sys_cfg"] = "system_d_llm_verified_abstain"
+
+
+def _render_upload_tab(api_url: str) -> None:
+    uploaded_file = st.file_uploader(
+        "Select a .json or .csv incident payload (ground-truth fields are strictly rejected)",
+        type=["json", "csv"],
+        key="csv_json_uploader",
+    )
+    if st.button("Validate & Save Upload", disabled=uploaded_file is None, key="btn_upload_csv_json"):
+        assert uploaded_file is not None
+        ok, status, resp = _api_request(
+            "POST",
+            "/incidents/upload",
+            api_url=api_url,
+            files={"file": (uploaded_file.name, uploaded_file.getvalue())},
+            timeout=20.0,
+        )
+        st.session_state["last_ingest_feedback"] = ("CSV/JSON Upload", ok, status, resp)
+
+
+def _render_github_actions_tab(api_url: str) -> None:
+    c1, c2, c3 = st.columns([2, 2, 1])
+    owner = c1.text_input("Repository Owner", placeholder="e.g. pallets", key="gh_owner")
+    repo = c2.text_input("Repository Name", placeholder="e.g. flask", key="gh_repo")
+    status_filter = c3.selectbox("Run Filter", ["failure", "all"], key="gh_status_filter")
+
+    if st.button(
+        "Fetch Workflow Runs",
+        disabled=not (owner.strip() and repo.strip()),
+        key="btn_gh_fetch_runs",
+    ):
+        with st.spinner("Querying GitHub Actions API..."):
+            r_ok, r_status, r_data = _api_request(
+                "GET",
+                f"/connectors/github/runs?owner={owner.strip()}&repo={repo.strip()}"
+                f"&status={status_filter}&limit=10",
+                api_url=api_url,
+                timeout=30.0,
+            )
+        if r_ok:
+            st.session_state["gh_runs_result"] = {
+                "owner": owner.strip(),
+                "repo": repo.strip(),
+                "runs": r_data.get("runs", []),
+            }
+        else:
+            st.error(f"GitHub API request failed (HTTP {r_status}): {r_data}")
+
+    runs_state = st.session_state.get("gh_runs_result")
+    if runs_state and runs_state.get("runs"):
+        runs = runs_state["runs"]
+        run_map = {r["run_id"]: r for r in runs}
+        picked_run_id = st.selectbox(
+            "Select Workflow Run",
+            [r["run_id"] for r in runs],
+            format_func=lambda rid: (
+                f"#{run_map[rid].get('run_number') or rid} | {run_map[rid]['workflow_name']} | "
+                f"conclusion={run_map[rid].get('conclusion')} | branch={run_map[rid].get('head_branch')}"
+            ),
+            key="gh_run_select",
+        )
+        max_ev = st.slider("Bounded Event Window", min_value=25, max_value=80, value=60, key="gh_max_ev")
+        if st.button("Ingest Failed Run Logs", type="primary", key="btn_gh_ingest"):
+            with st.spinner("Fetching failing steps, following log redirect, and normalizing with Drain3..."):
+                i_ok, i_status, i_data = _api_request(
+                    "POST",
+                    "/connectors/github/ingest",
+                    api_url=api_url,
+                    json_body={
+                        "owner": runs_state["owner"],
+                        "repo": runs_state["repo"],
+                        "run_id": int(picked_run_id),
+                        "max_events": int(max_ev),
+                    },
+                    timeout=60.0,
+                )
+            st.session_state["last_ingest_feedback"] = ("GitHub Actions", i_ok, i_status, i_data)
+    elif runs_state is not None:
+        st.info("No matching workflow runs returned for this repository.")
+
+
+def _render_docker_tab(api_url: str) -> None:
+    c1, c2 = st.columns([2, 1])
+    include_stopped = c2.checkbox("Include exited containers", value=True, key="dk_all_containers")
+    if c1.button("Refresh Local Docker Containers", key="btn_dk_refresh"):
+        with st.spinner("Inspecting local Docker daemon..."):
+            d_ok, d_status, d_data = _api_request(
+                "GET",
+                f"/connectors/docker/containers?all_containers={'true' if include_stopped else 'false'}",
+                api_url=api_url,
+                timeout=15.0,
+            )
+        if d_ok:
+            st.session_state["docker_containers"] = d_data.get("containers", [])
+        else:
+            st.error(f"Docker daemon check failed (HTTP {d_status}): {d_data}")
+
+    containers = st.session_state.get("docker_containers")
+    if containers:
+        cmap = {c["container_id"]: c for c in containers}
+        picked_cid = st.selectbox(
+            "Select Container",
+            [c["container_id"] for c in containers],
+            format_func=lambda cid: (
+                f"{cmap[cid]['name']} ({cmap[cid]['short_id']}) | {cmap[cid]['status']} | "
+                f"ExitCode={cmap[cid].get('exit_code')} | OOMKilled={cmap[cid].get('oom_killed')}"
+            ),
+            key="dk_container_select",
+        )
+        sc1, sc2 = st.columns(2)
+        tail_lines = sc1.number_input("Tail Lines", min_value=50, max_value=5000, value=500, step=50, key="dk_tail")
+        max_ev = sc2.slider("Bounded Event Window", min_value=25, max_value=80, value=60, key="dk_max_ev")
+        if st.button("Ingest Container Logs", type="primary", key="btn_dk_ingest"):
+            with st.spinner("Pulling stdout/stderr + container State and normalizing..."):
+                i_ok, i_status, i_data = _api_request(
+                    "POST",
+                    "/connectors/docker/ingest",
+                    api_url=api_url,
+                    json_body={
+                        "container_id": picked_cid,
+                        "tail": int(tail_lines),
+                        "max_events": int(max_ev),
+                    },
+                    timeout=45.0,
+                )
+            st.session_state["last_ingest_feedback"] = ("Docker Container", i_ok, i_status, i_data)
+    elif containers is not None:
+        st.info("No Docker containers found on local daemon.")
+
+
+def _render_loghub_tab(api_url: str) -> None:
+    raw_file = st.file_uploader(
+        "Upload a real raw .log / .txt file (OpenStack, HDFS, Linux syslog, or server logs; 5 MB max)",
+        type=["log", "txt"],
+        key="loghub_file_uploader",
+    )
+    lc1, lc2, lc3 = st.columns(3)
+    log_fmt = lc1.selectbox(
+        "Log Format",
+        ["auto", "openstack", "hdfs", "linux", "generic"],
+        key="loghub_fmt",
+    )
+    custom_title = lc2.text_input("Incident Title (optional)", key="loghub_title")
+    max_ev = lc3.slider("Bounded Event Window", min_value=25, max_value=80, value=60, key="loghub_max_ev")
+
+    if st.button("Normalize & Ingest Raw Log", disabled=raw_file is None, type="primary", key="btn_loghub_ingest"):
+        assert raw_file is not None
+        with st.spinner("Stripping labels/ANSI and running Drain3 template deduplication..."):
+            try:
+                resp = requests.post(
+                    f"{api_url}/connectors/loghub/ingest",
+                    files={"file": (raw_file.name, raw_file.getvalue(), "text/plain")},
+                    data={
+                        "log_format": log_fmt,
+                        "title": custom_title.strip(),
+                        "max_events": str(int(max_ev)),
+                    },
+                    timeout=45.0,
+                )
+                try:
+                    payload = resp.json()
+                except ValueError:
+                    payload = {"detail": resp.text}
+                st.session_state["last_ingest_feedback"] = (
+                    "Raw Log / Loghub",
+                    resp.ok,
+                    resp.status_code,
+                    payload,
+                )
+            except requests.RequestException as exc:
+                st.session_state["last_ingest_feedback"] = (
+                    "Raw Log / Loghub",
+                    False,
+                    0,
+                    {"error": str(exc)},
+                )
+
+
 def _render_investigation_screen(api_url: str) -> None:
     st.header("Incident Investigation")
 
-    with st.expander("Upload Incident CSV / JSON", expanded=False):
-        uploaded_file = st.file_uploader(
-            "Select a .json or .csv incident payload (ground-truth fields are strictly rejected)",
-            type=["json", "csv"],
+    with st.expander("Ingest Live Logs or Upload Incident", expanded=True):
+        tab_upload, tab_gh, tab_docker, tab_loghub = st.tabs(
+            ["Upload CSV/JSON", "GitHub Actions", "Docker", "Raw Log / Loghub"]
         )
-        if st.button("Validate & Save Upload", disabled=uploaded_file is None):
-            assert uploaded_file is not None
-            ok, status, resp = _api_request(
-                "POST",
-                "/incidents/upload",
-                api_url=api_url,
-                files={"file": (uploaded_file.name, uploaded_file.getvalue())},
-                timeout=20.0,
-            )
-            st.session_state["last_upload_result"] = (ok, status, resp)
+        with tab_upload:
+            _render_upload_tab(api_url)
+        with tab_gh:
+            _render_github_actions_tab(api_url)
+        with tab_docker:
+            _render_docker_tab(api_url)
+        with tab_loghub:
+            _render_loghub_tab(api_url)
 
-        upload_state = st.session_state.get("last_upload_result")
-        if upload_state:
-            u_ok, u_status, u_resp = upload_state
-            if u_ok:
-                inc_id = u_resp.get("saved_record", {}).get("incident_id")
-                st.success(f"Uploaded and persisted `{inc_id}` cleanly.")
-                st.session_state["selected_incident_id"] = inc_id
-            else:
-                st.error(f"Upload rejected (HTTP {u_status}):")
-                st.json(u_resp)
+        feedback = st.session_state.get("last_ingest_feedback")
+        if feedback:
+            src_label, f_ok, f_status, f_resp = feedback
+            _show_ingest_feedback(f_ok, f_status, f_resp, source_label=src_label)
 
     ok, status, inc_list_resp = _api_request("GET", "/incidents", api_url=api_url)
     if not ok:
@@ -376,10 +570,22 @@ def _render_investigation_screen(api_url: str) -> None:
     st.session_state["selected_incident_id"] = selected_id
 
     meta = inc_lookup[selected_id]
+    ext_ref = meta.get("external_ref")
+    ext_suffix = f" | Ref: `{ext_ref}`" if ext_ref else ""
     st.caption(
         f"Source: `{meta['source_type']}` | Events: `{meta['evidence_count']}` | "
-        f"Services: `{', '.join(meta.get('services_involved', []))}`"
+        f"Services: `{', '.join(meta.get('services_involved', []))}`{ext_suffix}"
     )
+    conn_meta = meta.get("connector_metadata") or {}
+    if conn_meta:
+        norm_meta = conn_meta.get("normalization", {})
+        if norm_meta:
+            st.caption(
+                f"Drain3 Provenance: `{norm_meta.get('raw_line_count', 0)}` raw lines -> "
+                f"`{norm_meta.get('unique_templates', 0)}` templates -> "
+                f"`{norm_meta.get('final_event_count', meta['evidence_count'])}` events"
+                + (" (tail-truncated)" if norm_meta.get("truncated") else "")
+            )
     st.write(meta["description"])
 
     tl_ok, _, tl_data = _api_request(
@@ -407,11 +613,14 @@ def _render_investigation_screen(api_url: str) -> None:
         st.dataframe(pd.DataFrame(tl_rows), use_container_width=True, hide_index=True)
 
     st.subheader("Run Investigation")
+    if "investigation_sys_cfg" not in st.session_state:
+        st.session_state["investigation_sys_cfg"] = "system_d_llm_verified_abstain"
     c1, c2, c3, c4 = st.columns(4)
     sys_cfg = c1.selectbox(
         "Configuration",
         SYSTEM_OPTIONS,
         format_func=lambda s: SYSTEM_LABELS.get(s, s),
+        key="investigation_sys_cfg",
     )
     model_name = c2.selectbox(
         "Ollama Model",
