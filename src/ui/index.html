@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CAUSORA v1.0 — Verification-First RCA Workbench</title>
+  <link
+    rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%238D9059'/%3E%3Cstop offset='100%25' stop-color='%23654D3E'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Ctext x='16' y='22' font-family='sans-serif' font-size='18' font-weight='700' text-anchor='middle' fill='%23F5EECD'%3EC%3C/text%3E%3C/svg%3E"
+  />
+  <link rel="stylesheet" href="/ui/styles.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Left Navigation Sidebar Rail -->
+    <aside id="appSidebar" class="sidebar-rail">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">C</div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <span class="brand-name">CAUSORA</span>
+            <span class="version-pill">v1.0</span>
+          </div>
+          <span class="brand-sub">Reliability AI</span>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Workspace Sections">
+        <button type="button" class="nav-item active" data-view="overview">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          </svg>
+          <span>Overview</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="investigate">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M21 21l-4.35-4.35" />
+          </svg>
+          <span>Investigate Live</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="pipeline">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 6h16M4 12h10M4 18h14" />
+            <circle cx="18" cy="12" r="2" />
+          </svg>
+          <span>Verification Stages</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="history">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 3v5h5" />
+            <path d="M3.05 13A9 9 0 1 0 6 5.3L3 8" />
+            <path d="M12 7v5l3 3" />
+          </svg>
+          <span>Run History</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="benchmarks">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 20V10M12 20V4M6 20v-6" />
+          </svg>
+          <span>Benchmarks</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer-card">
+        <div class="sfc-badge">System D Policy Gate</div>
+        <div class="sfc-metric">100.0% Selective Accuracy</div>
+        <p class="sfc-desc">0.0% unsupported causal claims verified across 150 perturbed incident views.</p>
+        <div class="sfc-pill-row">
+          <span class="sfc-chip">Drain3 Active</span>
+          <span class="sfc-chip sfc-chip-mint">GT Isolated</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="main-column">
+      <!-- Top Header Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button
+            id="mobileMenuBtn"
+            type="button"
+            class="icon-btn mobile-only"
+            aria-label="Toggle navigation menu"
+          >
+            ☰
+          </button>
+          <div class="breadcrumb">
+            <span class="crumb-root">CAUSORA</span>
+            <span class="crumb-sep">/</span>
+            <span id="activeViewCrumb" class="crumb-current">Overview</span>
+          </div>
+          <div class="global-search-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M21 21l-4.35-4.35" />
+            </svg>
+            <input
+              id="globalSearchInput"
+              type="search"
+              class="global-search-input"
+              placeholder="Search runs, root causes, services, or E-IDs..."
+            />
+          </div>
+        </div>
+
+        <div class="topbar-controls">
+          <div
+            id="engineStatusPill"
+            class="status-pill status-checking"
+            tabindex="0"
+            title="Checking local Ollama daemon status..."
+          >
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="engineStatusText">Checking Ollama...</span>
+            <span class="tooltip-bubble" role="tooltip">
+              CAUSORA connects locally to Ollama at <code>127.0.0.1:11434</code>. If offline, run
+              <code>ollama serve</code> &amp; <code>ollama pull qwen2.5:3b</code>, or use Baseline A deterministic rules.
+            </span>
+          </div>
+
+          <div class="segmented-control" role="group" aria-label="Investigation Pipeline">
+            <button
+              type="button"
+              class="seg-btn active"
+              data-pipeline="system_d_llm_verified_abstain"
+            >
+              System D
+            </button>
+            <button
+              type="button"
+              class="seg-btn"
+              data-pipeline="baseline_a_rule_based"
+            >
+              Baseline A
+            </button>
+          </div>
+
+          <label class="model-select-wrap" aria-label="Ollama Model">
+            <span class="sr-only">Model</span>
+            <select id="modelSelect" class="select-input">
+              <option value="qwen2.5:3b">qwen2.5:3b</option>
+            </select>
+          </label>
+
+          <a href="/docs" class="ghost-btn docs-link" target="_blank" rel="noopener">API Docs</a>
+
+          <button
+            id="themeToggle"
+            type="button"
+            class="theme-switch"
+            aria-label="Toggle Light or Dark Theme"
+            title="Switch Light / Dark mode"
+          >
+            <span id="themeSwitchLabel">Dark</span>
+            <span class="theme-switch-track">
+              <span class="theme-switch-thumb"></span>
+            </span>
+          </button>
+        </div>
+      </header>
+
+      <!-- VIEW 1: OVERVIEW DASHBOARD -->
+      <section id="view-overview" class="view-section active">
+        <div class="hero-card glass-card">
+          <div class="hero-copy">
+            <h1>Verification-First Root Cause Reliability</h1>
+            <p class="hero-subtitle">
+              Real-time log compression, evidence-grounded diagnosis, and deterministic hallucination blocking across logs, CI pipelines, and containers.
+            </p>
+            <div class="hero-actions">
+              <button id="heroNewInvestigateBtn" type="button" class="gradient-btn">
+                + New Live Investigation
+              </button>
+              <button id="heroQuickDemoBtn" type="button" class="pill-btn">
+                Run Instant Hadoop Sample
+              </button>
+            </div>
+          </div>
+          <div class="hero-visual" aria-hidden="true">
+            <div class="hero-orb hero-orb-1"></div>
+            <div class="hero-orb hero-orb-2"></div>
+            <div class="hero-mini-card">
+              <div class="hmc-row">
+                <span class="hmc-dot emerald"></span>
+                <span>Direct Proof Verified</span>
+                <strong>>= 55% Gate</strong>
+              </div>
+              <div class="hmc-row">
+                <span class="hmc-dot amber"></span>
+                <span>Symptom-Only Claim</span>
+                <strong>Safely Abstained</strong>
+              </div>
+              <div class="hmc-bar"><div class="hmc-fill"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 KPI Sparkline Cards -->
+        <div class="kpi-grid">
+          <div class="kpi-card glass-card">
+            <div class="kpi-top">
+              <span class="kpi-icon-well well-violet">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M9 12h6M9 16h6M7 4h10a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V6a2 2 0 0 1 2-2z" />
+                </svg>
+              </span>
+              <div class="kpi-meta-text">
+                <span class="kpi-label">Total Investigations</span>
+                <strong id="kpiTotalRuns" class="kpi-value">0</strong>
+              </div>
+              <svg id="sparkTotal" class="kpi-spark" viewBox="0 0 84 32" preserveAspectRatio="none"></svg>
+            </div>
+            <div id="kpiTotalDelta" class="kpi-delta delta-neutral">Persisted in local SQLite</div>
+          </div>
+
+          <div class="kpi-card glass-card">
+            <div class="kpi-top">
+              <span class="kpi-icon-well well-mint">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>
+              </span>
+              <div class="kpi-meta-text">
+                <span class="kpi-label">Grounded Diagnoses</span>
+                <strong id="kpiGroundedRuns" class="kpi-value">0</strong>
+              </div>
+              <svg id="sparkGrounded" class="kpi-spark" viewBox="0 0 84 32" preserveAspectRatio="none"></svg>
+            </div>
+            <div id="kpiGroundedDelta" class="kpi-delta delta-up">Direct causal proof confirmed</div>
+          </div>
+
+          <div class="kpi-card glass-card">
+            <div class="kpi-top">
+              <span class="kpi-icon-well well-amber">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                </svg>
+              </span>
+              <div class="kpi-meta-text">
+                <span class="kpi-label">Safe Abstentions</span>
+                <strong id="kpiAbstainedRuns" class="kpi-value">0</strong>
+              </div>
+              <svg id="sparkAbstained" class="kpi-spark" viewBox="0 0 84 32" preserveAspectRatio="none"></svg>
+            </div>
+            <div id="kpiAbstainedDelta" class="kpi-delta delta-violet">Ungrounded guesses blocked</div>
+          </div>
+
+          <div class="kpi-card glass-card">
+            <div class="kpi-top">
+              <span class="kpi-icon-well well-emerald">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 2" />
+                </svg>
+              </span>
+              <div class="kpi-meta-text">
+                <span class="kpi-label">Selective Accuracy (Bench)</span>
+                <strong id="kpiSelectiveAcc" class="kpi-value">100.0%</strong>
+              </div>
+              <svg id="sparkSelective" class="kpi-spark" viewBox="0 0 84 32" preserveAspectRatio="none"></svg>
+            </div>
+            <div id="kpiSelectiveDelta" class="kpi-delta delta-up">0.0% unsupported claims (50/50)</div>
+          </div>
+        </div>
+
+        <!-- Area Trend Chart + Root Cause Donut -->
+        <div class="charts-grid">
+          <div class="glass-card chart-card">
+            <div class="card-header">
+              <div>
+                <h3>Support Score Performance</h3>
+                <p id="trendSummarySub" class="card-sub">Deterministic verification scores across recent investigations</p>
+              </div>
+              <span class="pill-tag">55% Gate Threshold</span>
+            </div>
+            <div class="svg-chart-wrap">
+              <svg id="supportTrendChart" class="area-svg" viewBox="0 0 640 210" preserveAspectRatio="none"></svg>
+              <div id="trendEmptyNotice" class="chart-empty hidden">Run your first investigation to plot live support trends.</div>
+            </div>
+          </div>
+
+          <div class="glass-card chart-card">
+            <div class="card-header">
+              <div>
+                <h3>Outcomes by Category</h3>
+                <p class="card-sub">Distribution across persisted runs</p>
+              </div>
+            </div>
+            <div class="donut-layout">
+              <svg id="outcomeDonutChart" class="donut-svg" viewBox="0 0 180 180"></svg>
+              <div id="outcomeLegend" class="donut-legend"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Grid: Recent Activity & System Comparison Bars -->
+        <div class="overview-bottom-grid">
+          <div class="glass-card">
+            <div class="card-header">
+              <div>
+                <h3>Recent Activity</h3>
+                <p class="card-sub">Click any run to inspect full timeline &amp; citations</p>
+              </div>
+              <button type="button" id="overviewViewAllRunsBtn" class="link-btn">View All Runs -></button>
+            </div>
+            <div id="overviewRecentList" class="activity-list"></div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-header">
+              <div>
+                <h3>System Selective Accuracy Comparison</h3>
+                <p class="card-sub">Phase 8 Benchmark · qwen2.5:3b (150 views)</p>
+              </div>
+              <span class="pill-tag">Verified</span>
+            </div>
+            <div id="overviewLeaderboard" class="leaderboard-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: LIVE WORKBENCH -->
+      <section id="view-investigate" class="view-section">
+        <div class="workbench">
+          <aside class="left-pane">
+            <section class="panel glass-card input-panel">
+              <div class="panel-header">
+                <h2>Live Telemetry Input</h2>
+                <span class="shortcut-hint">Ctrl+Enter to run</span>
+              </div>
+
+              <div class="examples-strip" aria-label="Try Instant Examples">
+                <span class="examples-label">Instant Examples:</span>
+                <div class="example-chips">
+                  <button type="button" class="chip-btn" data-example="hadoop">
+                    Hadoop Fatal Network Failure
+                  </button>
+                  <button type="button" class="chip-btn" data-example="ci_pytest">
+                    CI Pytest Assertion Regression
+                  </button>
+                  <button type="button" class="chip-btn" data-example="ci_auth">
+                    CI Auth HTTP 403 Error
+                  </button>
+                  <button type="button" class="chip-btn chip-abstain" data-example="symptom_only">
+                    Symptom-Only Exit Code 1
+                  </button>
+                </div>
+              </div>
+
+              <div class="input-tabs" role="tablist">
+                <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="paste">
+                  Paste Logs
+                </button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="upload">
+                  Upload File
+                </button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="connectors">
+                  Live Connectors
+                </button>
+              </div>
+
+              <div id="tab-paste" class="tab-content active">
+                <div class="meta-row">
+                  <label class="field-label">
+                    <span>Format</span>
+                    <select id="logFormatSelect" class="select-input select-sm">
+                      <option value="auto">Auto-Detect</option>
+                      <option value="generic">Hadoop / Java / Generic</option>
+                      <option value="hdfs">HDFS</option>
+                      <option value="github_actions">GitHub Actions</option>
+                    </select>
+                  </label>
+                  <label class="field-label field-grow">
+                    <span>Source Label (optional)</span>
+                    <input
+                      id="sourceLabelInput"
+                      type="text"
+                      class="text-input input-sm"
+                      placeholder="e.g. prod-worker-node-04"
+                    />
+                  </label>
+                  <label class="field-label field-narrow">
+                    <span>Max Events</span>
+                    <input
+                      id="maxEventsInput"
+                      type="number"
+                      min="1"
+                      max="80"
+                      value="60"
+                      class="text-input input-sm"
+                    />
+                  </label>
+                </div>
+
+                <div class="textarea-wrap">
+                  <textarea
+                    id="logTextarea"
+                    class="log-textarea"
+                    spellcheck="false"
+                    placeholder="Paste raw server logs, Java/Python stack traces, Hadoop/HDFS logs, or GitHub Actions step output here..."
+                  ></textarea>
+                  <div class="textarea-footer">
+                    <span id="lineCounter">0 lines · 0.0 KB</span>
+                    <button type="button" id="clearInputBtn" class="link-btn">Clear</button>
+                  </div>
+                </div>
+
+                <button id="runInvestigationBtn" type="button" class="primary-btn">
+                  Run Verified Investigation
+                </button>
+              </div>
+
+              <div id="tab-upload" class="tab-content">
+                <div id="dropZone" class="drop-zone" tabindex="0">
+                  <input
+                    id="fileInput"
+                    type="file"
+                    accept=".log,.txt,.out,.err,text/plain"
+                    class="sr-only"
+                  />
+                  <div class="drop-zone-inner">
+                    <div class="drop-title">Drop a <code>.log</code>, <code>.txt</code>, or <code>.out</code> file</div>
+                    <p class="drop-sub">Up to 5 MB · Processed through Drain3 severity-prioritized windowing</p>
+                    <button type="button" id="browseFileBtn" class="secondary-btn">Choose File</button>
+                  </div>
+                </div>
+
+                <div id="selectedFileCard" class="file-card hidden">
+                  <div>
+                    <div id="selectedFileName" class="file-name"></div>
+                    <div id="selectedFileSize" class="file-meta"></div>
+                  </div>
+                  <button type="button" id="removeFileBtn" class="link-btn">Remove</button>
+                </div>
+
+                <div class="meta-row">
+                  <label class="field-label">
+                    <span>Format</span>
+                    <select id="uploadFormatSelect" class="select-input select-sm">
+                      <option value="auto">Auto-Detect</option>
+                      <option value="generic">Hadoop / Java / Generic</option>
+                      <option value="hdfs">HDFS</option>
+                      <option value="github_actions">GitHub Actions</option>
+                    </select>
+                  </label>
+                  <label class="field-label field-narrow">
+                    <span>Max Events</span>
+                    <input
+                      id="uploadMaxEvents"
+                      type="number"
+                      min="1"
+                      max="80"
+                      value="60"
+                      class="text-input input-sm"
+                    />
+                  </label>
+                </div>
+
+                <button id="runUploadBtn" type="button" class="primary-btn" disabled>
+                  Run Verified Investigation on File
+                </button>
+              </div>
+
+              <div id="tab-connectors" class="tab-content">
+                <div class="connector-card">
+                  <div class="connector-title">GitHub Actions Workflow Failure</div>
+                  <p class="connector-help">
+                    Pulls failed job/step logs via GitHub REST API (configure optional <code>GITHUB_TOKEN</code> in <code>.env</code>).
+                  </p>
+                  <div class="meta-row">
+                    <label class="field-label field-grow">
+                      <span>Owner</span>
+                      <input id="ghOwnerInput" type="text" class="text-input input-sm" placeholder="Mayank-Kamdi" />
+                    </label>
+                    <label class="field-label field-grow">
+                      <span>Repository</span>
+                      <input id="ghRepoInput" type="text" class="text-input input-sm" placeholder="CAUSORA-" />
+                    </label>
+                  </div>
+                  <div class="connector-actions">
+                    <button id="fetchGhRunsBtn" type="button" class="secondary-btn">Fetch Failed Runs</button>
+                  </div>
+                  <div id="ghRunsRow" class="meta-row hidden">
+                    <label class="field-label field-grow">
+                      <span>Failed Run</span>
+                      <select id="ghRunSelect" class="select-input select-sm"></select>
+                    </label>
+                    <button id="ingestGhRunBtn" type="button" class="primary-btn btn-sm">
+                      Ingest &amp; Investigate
+                    </button>
+                  </div>
+                  <div id="ghStatusMsg" class="connector-msg hidden"></div>
+                </div>
+
+                <div class="connector-card">
+                  <div class="connector-title">Local Docker Container</div>
+                  <p class="connector-help">
+                    Inspects container stdout/stderr + kernel state (<code>OOMKilled</code>, <code>ExitCode=137</code>).
+                  </p>
+                  <div class="connector-actions">
+                    <button id="refreshDockerBtn" type="button" class="secondary-btn">Refresh Local Containers</button>
+                  </div>
+                  <div id="dockerRow" class="meta-row hidden">
+                    <label class="field-label field-grow">
+                      <span>Container</span>
+                      <select id="dockerContainerSelect" class="select-input select-sm"></select>
+                    </label>
+                    <button id="ingestDockerBtn" type="button" class="primary-btn btn-sm">
+                      Ingest &amp; Investigate
+                    </button>
+                  </div>
+                  <div id="dockerStatusMsg" class="connector-msg hidden"></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel glass-card history-panel">
+              <div class="panel-header">
+                <div class="history-title-group">
+                  <h2>Recent Investigations</h2>
+                  <span id="historyCountPill" class="count-pill">0</span>
+                </div>
+                <div class="history-actions">
+                  <button type="button" id="refreshHistoryBtn" class="link-btn">Refresh</button>
+                  <button type="button" id="toggleHistoryBtn" class="link-btn" aria-expanded="true">Collapse</button>
+                </div>
+              </div>
+              <div id="historyList" class="history-list">
+                <div class="history-empty">No persisted investigations yet.</div>
+              </div>
+            </section>
+          </aside>
+
+          <div class="right-pane" aria-live="polite">
+            <!-- Empty State -->
+            <div id="stateEmpty" class="panel glass-card state-empty">
+              <div class="empty-badge">Ready for Verification</div>
+              <h1>Inspect Real Logs Without AI Hallucinations</h1>
+              <p class="empty-lead">
+                Paste production logs, upload a raw <code>.log</code> file, or query a live connector. System D compresses noise, checks every cited event for direct mechanistic support, and refuses to fabricate root causes when evidence falls short.
+              </p>
+
+              <div class="steps-grid">
+                <div class="step-card">
+                  <div class="step-num">1</div>
+                  <div class="step-title">Severity-Aware Compression</div>
+                  <p>Drain3 folds repetitive <code>INFO</code> noise while preserving critical <code>FATAL</code>/<code>ERROR</code> events chronologically.</p>
+                </div>
+                <div class="step-card">
+                  <div class="step-num">2</div>
+                  <div class="step-title">Evidence-Grounded Reasoning</div>
+                  <p>Local Ollama LLM or offline rules generate structured root-cause hypotheses citing exact <code>E00x</code> IDs.</p>
+                </div>
+                <div class="step-card">
+                  <div class="step-num">3</div>
+                  <div class="step-title">Deterministic Abstention Gate</div>
+                  <p>Every cited ID is audited for direct causal proof. Unsupported claims trigger safe abstention &amp; non-destructive checks.</p>
+                </div>
+              </div>
+
+              <div class="empty-actions">
+                <span class="examples-label">Quick start with a real example:</span>
+                <div class="example-chips">
+                  <button type="button" class="chip-btn" data-example="hadoop">Hadoop Fatal Network Failure</button>
+                  <button type="button" class="chip-btn" data-example="ci_pytest">CI Pytest Assertion Regression</button>
+                  <button type="button" class="chip-btn" data-example="ci_auth">CI Auth HTTP 403 Error</button>
+                  <button type="button" class="chip-btn chip-abstain" data-example="symptom_only">Symptom-Only Exit Code 1</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Loading State -->
+            <div id="stateLoading" class="panel glass-card state-loading hidden">
+              <div class="loading-header">
+                <span class="spinner" aria-hidden="true"></span>
+                <div>
+                  <h3>Running Verification Pipeline</h3>
+                  <p id="loadingStepText" class="loading-sub">Compressing logs with Drain3...</p>
+                </div>
+              </div>
+              <div class="loading-steps">
+                <div class="load-step active" data-step="0">1. Compressing logs with Drain3</div>
+                <div class="load-step" data-step="1">2. Retrieving severity-prioritized evidence</div>
+                <div class="load-step" data-step="2">3. Verifying causal claims &amp; audit gates</div>
+              </div>
+              <div class="skeleton skeleton-banner"></div>
+              <div class="skeleton-grid">
+                <div class="skeleton skeleton-card"></div>
+                <div class="skeleton skeleton-card"></div>
+              </div>
+              <div class="skeleton skeleton-table"></div>
+            </div>
+
+            <!-- Error State -->
+            <div id="stateError" class="panel glass-card state-error hidden">
+              <div class="error-badge">Investigation Failed</div>
+              <h2 id="errorTitle">Unable to Complete Request</h2>
+              <p id="errorMessage" class="error-msg"></p>
+              <div class="error-actions">
+                <button type="button" id="retryBtn" class="primary-btn btn-sm">Retry</button>
+                <button type="button" id="switchOfflineBtn" class="secondary-btn hidden">
+                  Switch to Baseline A (Offline Rules) &amp; Run
+                </button>
+              </div>
+            </div>
+
+            <!-- Result State -->
+            <div id="stateResult" class="result-stack hidden">
+              <section id="verdictBanner" class="panel glass-card verdict-banner">
+                <div class="verdict-top">
+                  <div class="verdict-identity">
+                    <div class="verdict-badges">
+                      <span id="verdictStatusBadge" class="verdict-badge">GROUNDED DIAGNOSIS</span>
+                      <span id="verdictRunId" class="meta-pill">RUN-...</span>
+                      <span id="verdictPipelinePill" class="meta-pill">System D</span>
+                    </div>
+                    <h1 id="verdictTitle" class="verdict-title">Network Connectivity Failure</h1>
+                    <div class="verdict-enum-row">
+                      <code id="verdictEnum" class="enum-code">network_connectivity_failure</code>
+                      <span id="verdictLatency" class="latency-note"></span>
+                    </div>
+                  </div>
+
+                  <div class="verdict-meter-card">
+                    <div class="meter-header">
+                      <span>Evidence Support Score</span>
+                      <strong id="supportScoreValue">0%</strong>
+                    </div>
+                    <div
+                      class="meter-track"
+                      title="Deterministic support metric combining direct mechanism evidence, coverage, and contradiction penalties (55% minimum gate). Not a calibrated probability."
+                    >
+                      <div id="supportMeterFill" class="meter-fill" style="width: 0%"></div>
+                      <div class="meter-threshold" style="left: 55%" title="55% policy gate threshold"></div>
+                    </div>
+                    <div class="meter-caption">
+                      <span>0%</span>
+                      <span class="threshold-label">55% Gate</span>
+                      <span>100%</span>
+                    </div>
+                  </div>
+                </div>
+
+                <p id="verdictExplanation" class="verdict-explanation"></p>
+
+                <div class="verdict-toolbar">
+                  <button type="button" id="copyMarkdownBtn" class="secondary-btn">Copy Markdown Report</button>
+                  <button type="button" id="downloadJsonBtn" class="secondary-btn">Download JSON</button>
+                </div>
+              </section>
+
+              <div class="audit-grid">
+                <section class="panel glass-card audit-card">
+                  <div class="panel-header">
+                    <h3>Evidence &amp; Verifier Audit</h3>
+                  </div>
+
+                  <div class="sub-section">
+                    <div class="sub-label">Cited Direct Evidence (click to inspect in timeline)</div>
+                    <div id="directEvidenceChips" class="evidence-chips"></div>
+                  </div>
+
+                  <div id="blockedHypothesisBox" class="blocked-box hidden">
+                    <div class="blocked-title">Blocked Ungrounded LLM Hypothesis</div>
+                    <p id="blockedHypothesisText"></p>
+                  </div>
+
+                  <div class="sub-section">
+                    <div class="sub-label">Verifier Flags &amp; Contradictions</div>
+                    <div id="verifierFlagsList" class="flags-list"></div>
+                    <ul id="verificationNotesList" class="notes-list"></ul>
+                  </div>
+                </section>
+
+                <section class="panel glass-card audit-card">
+                  <div class="panel-header">
+                    <h3>Recommended Safe Next Steps</h3>
+                  </div>
+                  <ol id="nextStepsList" class="next-steps-list"></ol>
+                </section>
+              </div>
+
+              <section class="panel glass-card timeline-panel">
+                <div class="timeline-header">
+                  <div class="timeline-title-group">
+                    <h3>Interactive Evidence Timeline</h3>
+                    <span id="compressionPill" class="compression-pill"></span>
+                  </div>
+                  <div class="timeline-controls">
+                    <div class="filter-pills" role="group" aria-label="Filter timeline severity">
+                      <button type="button" class="filter-pill active" data-filter="all">All</button>
+                      <button type="button" class="filter-pill" data-filter="fatal_error">FATAL/ERROR</button>
+                      <button type="button" class="filter-pill" data-filter="warn">WARN</button>
+                      <button type="button" class="filter-pill" data-filter="cited">Cited Only</button>
+                    </div>
+                    <input
+                      id="timelineSearchInput"
+                      type="search"
+                      class="text-input search-input"
+                      placeholder="Search E-ID, service, or text..."
+                    />
+                  </div>
+                </div>
+
+                <div id="timelineRows" class="timeline-rows"></div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: VERIFICATION STAGES PIPELINE -->
+      <section id="view-pipeline" class="view-section">
+        <div class="glass-card section-intro">
+          <div>
+            <h2>End-to-End Verification Pipeline</h2>
+            <p id="pipelineViewSub" class="card-sub">
+              Inspecting the 5 deterministic reliability gates applied to the current or latest run.
+            </p>
+          </div>
+          <button type="button" id="pipelineGoLiveBtn" class="pill-btn">Open Live Workbench -></button>
+        </div>
+
+        <div id="pipelineColumns" class="pipeline-board"></div>
+      </section>
+
+      <!-- VIEW 4: RUN HISTORY TABLE -->
+      <section id="view-history" class="view-section">
+        <div class="history-view-grid">
+          <div class="glass-card table-card">
+            <div class="card-header">
+              <div>
+                <h3>Persisted Investigations</h3>
+                <p class="card-sub">Full SQLite audit trail — click any row to inspect in Live Workbench</p>
+              </div>
+              <button type="button" id="historyViewRefreshBtn" class="secondary-btn">Refresh</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Run ID</th>
+                    <th>Source / Incident</th>
+                    <th>Pipeline &amp; Model</th>
+                    <th>Outcome</th>
+                    <th>Root Cause</th>
+                    <th>Support %</th>
+                    <th>Created (UTC)</th>
+                  </tr>
+                </thead>
+                <tbody id="runsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-header">
+              <div>
+                <h3>Run Insights</h3>
+                <p class="card-sub">Grounded vs. Abstained breakdown</p>
+              </div>
+            </div>
+            <div id="runInsightsBars" class="insights-bars"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: BENCHMARKS -->
+      <section id="view-benchmarks" class="view-section">
+        <div class="glass-card section-intro">
+          <div>
+            <h2>Phase 8 Benchmark &amp; Phase 12 Real-World Evaluation</h2>
+            <p class="card-sub">Controlled 4-way stress test across 150 perturbed views (`qwen2.5:3b`) + live Loghub/CI recall.</p>
+          </div>
+          <span class="pill-tag">100.0% Selective Accuracy</span>
+        </div>
+
+        <div class="glass-card table-card">
+          <h3>Phase 8 Comparative Evaluation (150 Views, 30 Incidents × 5 Perturbations)</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>System</th>
+                  <th>Eval</th>
+                  <th>Diag Acc</th>
+                  <th>Decision Acc</th>
+                  <th>Selective Acc</th>
+                  <th>Unsup Claim Rate</th>
+                  <th>Abstention Rate</th>
+                  <th>Verifier Contra (D)</th>
+                  <th>Mean Latency</th>
+                </tr>
+              </thead>
+              <tbody id="benchmarkTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="/ui/app.js" defer></script>
+</body>
+</html>

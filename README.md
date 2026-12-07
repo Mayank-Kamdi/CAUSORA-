@@ -44,9 +44,9 @@ Raw Logs / GitHub Actions / Docker / JSON & CSV
       - System D: Enforces verification thresholds & abstains safely with sanitized next steps
                     │
                     ▼
-   5. API, Persistence & Dashboard (src/main.py, src/database, app/dashboard.py)
-      - FastAPI REST backend + SQLite history store (data/causora.db)
-      - 6-screen Streamlit UI for live connector ingestion, investigation, & benchmark evaluation
+   5. API, Persistence & Live Web UI (src/main.py, src/ui, src/database, app/dashboard.py)
+      - FastAPI REST backend + Zero-Build Live Web Workbench at GET /
+      - SQLite history store (data/causora.db) + optional 6-screen Streamlit research dashboard
 ```
 
 Key repository modules:
@@ -134,15 +134,18 @@ Edit `.env` if using the **GitHub Actions** connector (leave empty if only using
 - **Docker Connector**: Requires Docker Desktop / Docker Engine running locally; returns clean `503` guidance if Docker is stopped.
 - **Raw `.log` / Loghub Upload**: Matches FastAPI and Streamlit's `5 MB` upload cap configured in [`.streamlit/config.toml`](.streamlit/config.toml).
 
-### 3. Launch Backend & Dashboard (Two Terminals)
+### 3. Launch Web UI (Recommended)
 
-**Terminal 1 — FastAPI Backend:**
+Start FastAPI and open the self-contained CAUSORA Web Workbench directly in your browser (zero Node.js/npm build required):
 
 ```powershell
 .\.venv\Scripts\uvicorn.exe src.main:app --reload
 ```
 
-**Terminal 2 — Streamlit Dashboard:**
+- **Live Web Workbench:** Open `http://127.0.0.1:8000` (paste logs, upload `.log`/`.txt` files, use GitHub Actions / Docker connectors, inspect clickable direct-evidence chips, and view Drain3-compressed timelines).
+- **Interactive API Docs:** Open `http://127.0.0.1:8000/docs`.
+
+*(Optional)* To also launch the multi-screen Streamlit evaluation dashboard in a second terminal:
 
 ```powershell
 .\.venv\Scripts\streamlit.exe run app/dashboard.py

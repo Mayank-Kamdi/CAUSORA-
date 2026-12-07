@@ -10,8 +10,10 @@ import tempfile
 from typing import Any, Literal
 import uuid
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.config import CausoraSettings, get_settings
@@ -69,6 +71,8 @@ from src.verification import (
 )
 
 logger = logging.getLogger(__name__)
+API_VERSION = "1.0.0"
+UI_DIR = Path(__file__).resolve().parent / "ui"
 
 SystemConfigChoice = Literal[
     "baseline_a_rule_based",
@@ -161,6 +165,19 @@ class PerturbCompareResponse(BaseModel):
     complete_run: InvestigationReportBundle
     perturbed_run: InvestigationReportBundle
     evaluator_diff: dict[str, Any]
+
+
+class LiveInvestigateRequest(BaseModel):
+    """JSON payload supported by POST /api/live/investigate for pasted logs."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    log_text: str = ""
+    source_label: str | None = None
+    log_format: Literal["auto", "hdfs", "generic", "github_actions", "openstack", "linux"] = "auto"
+    max_events: int = Field(default=DEFAULT_WINDOW_EVENTS, ge=1, le=80)
+    pipeline: SystemConfigChoice = SYSTEM_D_CONFIG_NAME
+    model: str | None = None
 
 
 def _utc_now_iso() -> str:
@@ -309,6 +326,161 @@ def _connector_error_to_http(exc: ConnectorError) -> HTTPException:
     )
 
 
+def _probe_ollama_status(
+    base_url: str,
+    default_model: str,
+    llm_client: Any | None = None,
+) -> tuple[bool, list[str]]:
+    """Probe local Ollama availability with a fast <=1.2s timeout for live UI status."""
+    if llm_client is not None:
+        if hasattr(llm_client, "list") and callable(llm_client.list):
+            try:
+                listed = llm_client.list()
+                raw_models = listed.get("models", []) if isinstance(listed, dict) else getattr(listed, "models", [])
+                names = [
+                    m.get("name") or m.get("model")
+                    if isinstance(m, dict)
+                    else getattr(m, "model", None) or getattr(m, "name", None)
+                    for m in raw_models
+                ]
+                cleaned = [str(n).strip() for n in names if n and str(n).strip()]
+                return True, cleaned or [default_model]
+            except Exception:
+                return False, []
+        if getattr(llm_client, "mode", None) == "unavailable":
+            return False, []
+        return True, [default_model]
+
+    try:
+        resp = httpx.get(f"{base_url.rstrip('/')}/api/tags", timeout=1.2)
+        if resp.status_code != 200:
+            return False, []
+        data = resp.json()
+        models: list[str] = []
+        for item in data.get("models", []):
+            if isinstance(item, dict):
+                name = str(item.get("name") or item.get("model") or "").strip()
+                if name and name not in models:
+                    models.append(name)
+        return True, models or [default_model]
+    except Exception:
+        return False, []
+
+
+def _format_live_investigation_payload(
+    bundle_dict: dict[str, Any],
+    *,
+    norm_stats: dict[str, Any] | None = None,
+    detected_format: str | None = None,
+    source_label: str | None = None,
+) -> dict[str, Any]:
+    """Build a unified UI-friendly live investigation response from a bundle dict."""
+    timeline = bundle_dict.get("timeline", {})
+    diag = bundle_dict.get("diagnosis", {})
+    ver = bundle_dict.get("verification", {})
+    ev_check = ver.get("evidence_check", {})
+    contra_check = ver.get("contradiction_check", {})
+    meta = diag.get("metadata") or {}
+    cands = diag.get("candidate_causes") or []
+
+    direct_ids = list(ev_check.get("direct_evidence_ids") or [])
+    supporting_ids = list(diag.get("supporting_evidence_ids") or [])
+    decision_status = bundle_dict.get("decision_status") or meta.get("decision_status")
+    if decision_status is None:
+        is_abstain_cause = diag.get("abstained") or diag.get("selected_root_cause") in {
+            "insufficient_evidence",
+            "unknown",
+        }
+        decision_status = "abstained_by_llm" if is_abstain_cause else "accepted_diagnosis"
+
+    is_effectively_abstained = bool(
+        diag.get("abstained")
+        or diag.get("selected_root_cause") in {"insufficient_evidence", "unknown"}
+    )
+
+    events: list[dict[str, Any]] = []
+    for entry in timeline.get("entries", []):
+        e_meta = entry.get("metadata") or {}
+        events.append(
+            {
+                "id": entry.get("id"),
+                "timestamp": entry.get("normalized_timestamp_utc") or entry.get("timestamp"),
+                "raw_timestamp": entry.get("raw_timestamp"),
+                "seconds_from_start": entry.get("seconds_from_start", 0.0),
+                "severity": (entry.get("severity") or "info").lower(),
+                "event_type": entry.get("event_type", "log"),
+                "service": entry.get("service", "service"),
+                "source": entry.get("source"),
+                "description": entry.get("description", ""),
+                "repeat_count": int(e_meta.get("repeat_count", 1)),
+                "template_id": e_meta.get("template_id"),
+                "is_direct_evidence": entry.get("id") in direct_ids,
+                "is_cited": entry.get("id") in supporting_ids,
+            }
+        )
+
+    raw_stats = dict(norm_stats or {})
+    ingestion_stats = {
+        "raw_lines": int(raw_stats.get("raw_line_count", len(events))),
+        "unique_templates": int(raw_stats.get("unique_templates", len(events))),
+        "retained_events": int(raw_stats.get("final_event_count", len(events))),
+        "dropped_info_repeats": int(raw_stats.get("dropped_info_repeats", 0)),
+        "truncated": bool(raw_stats.get("truncated", False)),
+        "detected_format": detected_format or raw_stats.get("detected_format") or "generic",
+    }
+
+    llm_raw_hypothesis: dict[str, Any] | None = None
+    if bundle_dict.get("system_config") != "baseline_a_rule_based":
+        llm_raw_hypothesis = {
+            "selected_root_cause": meta.get("pre_abstention_root_cause")
+            or diag.get("selected_root_cause"),
+            "supporting_evidence_ids": list(
+                meta.get("pre_abstention_supporting_ids") or supporting_ids
+            ),
+            "rationale": (
+                cands[0].get("rationale")
+                if cands and isinstance(cands[0], dict)
+                else diag.get("explanation")
+            ),
+            "overridden_by_verifier": decision_status == "abstained_by_verifier",
+        }
+
+    verdict = {
+        "run_id": bundle_dict.get("run_id"),
+        "incident_id": bundle_dict.get("incident_id"),
+        "created_at": bundle_dict.get("created_at"),
+        "system_config": bundle_dict.get("system_config"),
+        "model_name": bundle_dict.get("model_name"),
+        "decision_status": decision_status,
+        "selected_root_cause": diag.get("selected_root_cause"),
+        "abstained": is_effectively_abstained,
+        "overall_support_score": float(ver.get("overall_support_score", 0.0)),
+        "support_threshold": AbstentionPolicy().min_support_score,
+        "verification_passed": bool(ver.get("verification_passed", False)),
+        "direct_evidence_ids": direct_ids,
+        "supporting_evidence_ids": supporting_ids,
+        "verifier_flags": list(ver.get("summary_flags") or []),
+        "detected_contradictions": list(contra_check.get("detected_contradiction_ids") or []),
+        "recommended_next_steps": list(diag.get("suggested_next_steps") or []),
+        "abstention_reasons": list(bundle_dict.get("abstention_reasons") or []),
+        "incident_summary": diag.get("incident_summary", ""),
+        "explanation": diag.get("explanation", ""),
+        "uncertainty": diag.get("uncertainty", ""),
+        "verification_notes": list(ver.get("verification_notes") or []),
+        "llm_raw_hypothesis": llm_raw_hypothesis,
+        "processing_time_ms": float(diag.get("processing_time_ms", 0.0)),
+    }
+
+    return {
+        "incident_id": bundle_dict.get("incident_id"),
+        "source_label": source_label or bundle_dict.get("incident_id"),
+        "ingestion_stats": ingestion_stats,
+        "events": events,
+        "verdict": verdict,
+        "bundle": bundle_dict,
+    }
+
+
 def _persist_ingested_incident(
     db: CausoraDatabase,
     *,
@@ -350,8 +522,10 @@ def create_app(
     app = FastAPI(
         title="Causora API",
         description="Evidence-Grounded AI Root Cause Analysis & Reliability Evaluation Backend",
-        version="0.10.0",
+        version=API_VERSION,
     )
+    if UI_DIR.is_dir():
+        app.mount("/ui", StaticFiles(directory=str(UI_DIR)), name="ui")
 
     active_settings = settings or get_settings()
     resolved_db_path = db_path if db_path is not None else active_settings.causora_db_path
@@ -785,6 +959,195 @@ def create_app(
         raise HTTPException(
             status_code=404,
             detail="No evaluation results found on disk or in SQLite.",
+        )
+
+    @app.get("/", include_in_schema=False)
+    def serve_workbench() -> HTMLResponse:
+        index_path = UI_DIR / "index.html"
+        if not index_path.is_file():
+            raise HTTPException(status_code=404, detail="Web workbench index.html not found.")
+        return HTMLResponse(content=index_path.read_text(encoding="utf-8"))
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def serve_favicon() -> Response:
+        return Response(status_code=204)
+
+    @app.get("/api/system/status")
+    def api_system_status() -> dict[str, Any]:
+        reachable, models = _probe_ollama_status(
+            active_settings.ollama_base_url,
+            active_settings.ollama_model,
+            llm_client=llm_client,
+        )
+        stats = db.get_overview_stats()
+        return {
+            "ollama_reachable": reachable,
+            "available_models": models,
+            "default_model": active_settings.ollama_model,
+            "api_version": API_VERSION,
+            "db_run_count": stats["total_investigations"],
+        }
+
+    @app.post("/api/live/investigate")
+    async def api_live_investigate(request: Request) -> dict[str, Any]:
+        content_type = request.headers.get("content-type", "").lower()
+        raw_bytes: bytes = b""
+        filename = "live_input.log"
+        source_label: str | None = None
+        log_format: str = "auto"
+        max_events: int = DEFAULT_WINDOW_EVENTS
+        pipeline: SystemConfigChoice = SYSTEM_D_CONFIG_NAME
+        model: str | None = None
+
+        allowed_formats = {"auto", "hdfs", "generic", "github_actions", "openstack", "linux"}
+        allowed_pipelines = {
+            "baseline_a_rule_based",
+            "baseline_b_llm",
+            "system_c_llm_verified",
+            "system_d_llm_verified_abstain",
+        }
+
+        if "multipart/form-data" in content_type or "application/x-www-form-urlencoded" in content_type:
+            form = await request.form()
+            upload = form.get("file")
+            text_val = str(form.get("log_text") or "")
+            source_label = str(form.get("source_label") or "").strip() or None
+            log_format = str(form.get("log_format") or "auto").strip().lower()
+            try:
+                max_events = int(str(form.get("max_events") or DEFAULT_WINDOW_EVENTS))
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail="max_events must be an integer.") from exc
+            pipeline = str(form.get("pipeline") or SYSTEM_D_CONFIG_NAME).strip()  # type: ignore[assignment]
+            model = str(form.get("model") or "").strip() or None
+
+            if hasattr(upload, "read"):
+                uploaded_bytes = await upload.read()
+                if uploaded_bytes.strip():
+                    raw_bytes = uploaded_bytes
+                    if getattr(upload, "filename", None):
+                        filename = str(upload.filename)
+            if not raw_bytes.strip() and text_val.strip():
+                raw_bytes = text_val.encode("utf-8")
+                filename = f"{source_label}.log" if source_label else "pasted_logs.log"
+        else:
+            try:
+                raw_json = await request.json()
+            except Exception as exc:
+                raise HTTPException(status_code=400, detail="Invalid JSON request body.") from exc
+            try:
+                req_obj = LiveInvestigateRequest.model_validate(raw_json)
+            except Exception as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            source_label = req_obj.source_label.strip() if req_obj.source_label else None
+            log_format = req_obj.log_format
+            max_events = req_obj.max_events
+            pipeline = req_obj.pipeline
+            model = req_obj.model.strip() if req_obj.model else None
+            if req_obj.log_text.strip():
+                raw_bytes = req_obj.log_text.encode("utf-8")
+                filename = f"{source_label}.log" if source_label else "pasted_logs.log"
+
+        if log_format not in allowed_formats:
+            raise HTTPException(status_code=422, detail=f"Unsupported log_format '{log_format}'.")
+        if pipeline not in allowed_pipelines:
+            raise HTTPException(status_code=422, detail=f"Unsupported pipeline '{pipeline}'.")
+        if not 1 <= max_events <= 80:
+            raise HTTPException(status_code=422, detail="max_events must be between 1 and 80.")
+        if not raw_bytes.strip():
+            raise HTTPException(
+                status_code=400,
+                detail="Provide non-empty log_text or upload a .log/.txt file.",
+            )
+
+        effective_fmt: LoghubFormatChoice = (
+            "generic" if log_format == "github_actions" else log_format  # type: ignore[assignment]
+        )
+        try:
+            norm_res = ingest_raw_log_bytes(
+                raw_bytes,
+                filename=filename,
+                title=source_label or f"Live Investigation ({filename})",
+                log_format=effective_fmt,
+                max_events=max_events,
+            )
+        except ConnectorError as exc:
+            raise _connector_error_to_http(exc) from exc
+
+        reported_fmt = "github_actions" if log_format == "github_actions" else norm_res.detected_format
+        conn_meta = dict(norm_res.connector_metadata)
+        conn_meta["detected_format"] = reported_fmt
+        if source_label:
+            conn_meta["source_label"] = source_label
+
+        db.save_incident(
+            norm_res.normalization.incident,
+            source_type="loghub",
+            external_ref=norm_res.external_ref,
+            connector_metadata=conn_meta,
+        )
+
+        resolved_model = model or active_settings.ollama_model
+        try:
+            bundle = _execute_pipeline_for_incident(
+                norm_res.normalization.incident,
+                system_config=pipeline,
+                model_name=resolved_model,
+                top_k=5,
+                perturbation_condition_label="live",
+                perturbation_metadata=None,
+                llm_client=llm_client,
+                ollama_host=active_settings.ollama_base_url,
+                ollama_timeout_seconds=active_settings.ollama_timeout_seconds,
+            )
+        except LLMTimeoutError as exc:
+            raise HTTPException(
+                status_code=504,
+                detail={"error_type": type(exc).__name__, "message": str(exc)},
+            ) from exc
+        except (LLMUnavailableError, LLMInvestigationError) as exc:
+            raise HTTPException(
+                status_code=503,
+                detail={"error_type": type(exc).__name__, "message": str(exc)},
+            ) from exc
+
+        _persist_bundle(db, bundle)
+        bundle_dict = bundle.model_dump(mode="json")
+        return _format_live_investigation_payload(
+            bundle_dict,
+            norm_stats=norm_res.normalization.stats.model_dump(mode="json"),
+            detected_format=reported_fmt,
+            source_label=source_label or filename,
+        )
+
+    @app.get("/api/runs")
+    def api_list_runs(limit: int = Query(40, ge=1, le=200)) -> dict[str, Any]:
+        runs = db.list_investigations(limit=limit)
+        inc_labels = {
+            item["incident_id"]: (
+                (item.get("connector_metadata") or {}).get("source_label")
+                or (item.get("connector_metadata") or {}).get("filename")
+                or item["incident_id"]
+            )
+            for item in db.list_incidents()
+        }
+        for run in runs:
+            run["source_label"] = inc_labels.get(run["incident_id"], run["incident_id"])
+        return {"count": len(runs), "runs": runs}
+
+    @app.get("/api/runs/{run_id}")
+    def api_get_run(run_id: str) -> dict[str, Any]:
+        bundle_dict = db.get_investigation(run_id)
+        if bundle_dict is None:
+            raise HTTPException(status_code=404, detail=f"Investigation '{run_id}' not found.")
+        inc_id = bundle_dict.get("incident_id", "")
+        inc_rec = db.get_incident_record(inc_id) if inc_id else None
+        conn_meta = (inc_rec or {}).get("connector_metadata") or {}
+        norm_stats = conn_meta.get("normalization")
+        return _format_live_investigation_payload(
+            bundle_dict,
+            norm_stats=norm_stats,
+            detected_format=conn_meta.get("detected_format"),
+            source_label=conn_meta.get("source_label") or conn_meta.get("filename") or inc_id,
         )
 
     @app.get("/overview")
